@@ -260,10 +260,13 @@
                         </div>
                     </div>
 
-                    <button onclick="saveMeterReadings()" class="w-full bg-sage-600 hover:bg-sage-700 active:scale-[0.99] text-white font-semibold py-3 rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+                   <button id="btnSaveMeterReadings" onclick="saveMeterReadings()" class="w-full bg-sage-600 hover:bg-sage-700 active:scale-[0.99] text-white font-semibold py-3 rounded-xl shadow-sm transition flex items-center justify-center gap-2">
                         <i data-lucide="save" class="w-4 h-4"></i>
                         Zählerstände speichern
                     </button>
+                    <p id="meterLockedHint" class="hidden text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3 text-center">
+                        🔒 Deine eingetragenen Zählerstände wurden gesichert und können nicht mehr selbst geändert werden. Bei einem Tippfehler wende dich bitte an den Verwalter.
+                    </p>
                 </div>
 
                 <!-- 1.3 Abrechnung & Zahlung -->
@@ -271,7 +274,8 @@
                     <div class="flex items-center justify-between border-b border-sage-100 pb-3">
                         <h2 class="font-bold text-sage-900 flex items-center gap-2">
                             <i data-lucide="receipt" class="w-5 h-5 text-sage-600"></i>
-                            Deine Abrechnung (<span id="userBillPeriod">2026</span>)
+                            Deine Abrechnung (<span id="userBillPeriod">2024</span>)
+                            <select id="userYearSelect" onchange="onUserYearChange(this.value)" class="ml-2 bg-sage-50 border border-sage-200 rounded-lg px-2 py-1 text-xs font-semibold text-sage-800 outline-none"></select>
                         </h2>
                         <span id="userPaymentBadge" class="text-xs font-semibold px-3 py-1 rounded-full"></span>
                     </div>
@@ -320,7 +324,7 @@
                     </div>
 
                     <!-- PDF Download für Nutzer (nur wenn vom Admin freigegeben) -->
-                    <div id="userPdfReleasedBox" class="hidden">
+                    <div id="userPdfReleasedBox"
                         <button onclick="downloadInvoicePDF()" class="w-full bg-sage-800 hover:bg-sage-900 active:scale-[0.99] text-white font-semibold py-2.5 rounded-xl shadow-sm transition flex items-center justify-center gap-2 text-sm">
                             <i data-lucide="file-down" class="w-4 h-4"></i>
                             Rechnung als PDF herunterladen
@@ -609,7 +613,16 @@
                     </div>
 
                     <div class="flex justify-end pt-2">
-                        <button onclick="saveBillingSettings()" class="bg-sage-600 hover:bg-sage-700 text-white font-semibold px-6 py-2.5 rounded-xl shadow-sm transition flex items-center gap-2">
+<div class="flex flex-wrap gap-2">
+                            <button onclick="archiveCurrentYear()" class="bg-amber-600 hover:bg-amber-700 text-white font-semibold px-5 py-2.5 rounded-xl shadow-sm transition flex items-center gap-2 text-sm">
+                                <i data-lucide="archive" class="w-4 h-4"></i>
+                                Jahr abschließen & neues Jahr starten
+                            </button>
+                            <button onclick="saveBillingSettings()" class="bg-sage-600 hover:bg-sage-700 text-white font-semibold px-6 py-2.5 rounded-xl shadow-sm transition flex items-center gap-2">
+                                <i data-lucide="save" class="w-4 h-4"></i>
+                                Abrechnungseinstellungen speichern
+                            </button>
+                        </div>
                             <i data-lucide="save" class="w-4 h-4"></i>
                             Abrechnungseinstellungen speichern
                         </button>
@@ -931,6 +944,8 @@
         let db, auth, currentUser = null;
         let gardens = [];
         let tasks = [];
+        let archives = [];
+        let selectedUserArchiveYear = 'current';
         let settings = {
             periode: '2026',
             adminPasswort: 'admin123',
@@ -1007,6 +1022,7 @@
         const gardensCol = () => collection(db, 'artifacts', appId, 'public', 'data', 'gardens');
         const tasksCol = () => collection(db, 'artifacts', appId, 'public', 'data', 'tasks');
         const settingsDocRef = () => doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'billing');
+        const archivesCol = () => collection(db, 'artifacts', appId, 'public', 'data', 'archives');
 
         // Echtzeit-Listener starten
         function startListeners() {
@@ -1049,6 +1065,12 @@
                 showToast("Fehler beim Laden der Gärten.", true);
             });
 
+            onSnapshot(archivesCol(), (snap) => {
+                archives = snap.docs
+                    .map(d => ({ id: d.id, ...d.data() }))
+                    .sort((a, b) => (b.periode || '').localeCompare(a.periode || ''));
+                renderUserYearSelect();
+            }, (err) => console.error("Archives Listener Fehler:", err));
             onSnapshot(tasksCol(), (snap) => {
                 tasks = snap.docs
                     .map(d => ({ id: d.id, ...d.data() }))
@@ -1274,6 +1296,10 @@
             if (c1) c1.checked = !!settings.umlageVerlustAktiv;
             const c2 = document.getElementById('setAbrechnungFreigegeben');
             if (c2) c2.checked = !!settings.abrechnungFreigegeben;
+            const wEl = document.getElementById('calcWaterUsers');
+            if (wEl) wEl.textContent = gardens.filter(g => g.hatWasser).length;
+            const pEl = document.getElementById('calcPowerUsers');
+            if (pEl) pEl.textContent = gardens.filter(g => g.hatStrom).length;
         }
 
         function renderUserView() {
@@ -1302,6 +1328,17 @@
             updateUserPhotoPreview('wasser', userTempWaterPhoto);
             updateUserPhotoPreview('strom', userTempPowerPhoto);
             updateLiveConsumption();
+            const waterLocked = g.hatWasser && g.zaehlerNeuWasser !== null && g.zaehlerNeuWasser !== undefined;
+            const powerLocked = g.hatStrom && g.zaehlerNeuStrom !== null && g.zaehlerNeuStrom !== undefined;
+            const wInput = document.getElementById('inputWaterNew');
+            if (wInput) { wInput.disabled = waterLocked; wInput.classList.toggle('opacity-60', waterLocked); }
+            const pInput = document.getElementById('inputPowerNew');
+            if (pInput) { pInput.disabled = powerLocked; pInput.classList.toggle('opacity-60', powerLocked); }
+            const allLocked = (!g.hatWasser || waterLocked) && (!g.hatStrom || powerLocked);
+            const saveBtn = document.getElementById('btnSaveMeterReadings');
+            if (saveBtn) saveBtn.classList.toggle('hidden', allLocked);
+            const lockHint = document.getElementById('meterLockedHint');
+            if (lockHint) lockHint.classList.toggle('hidden', !allLocked);
             const waterCardEl = document.getElementById('userWaterCard');
             if (waterCardEl) waterCardEl.classList.toggle('hidden', !g.hatWasser);
             const billWaterRowEl = document.getElementById('billWaterRow');
@@ -1400,16 +1437,14 @@
             const powerInput = document.getElementById('inputPowerNew');
             const pNewVal = powerInput ? powerInput.value : '';
             try {
-                const waterInput = document.getElementById('inputWaterNew');
-                const wNewVal = waterInput ? waterInput.value : '';
                 const updateData = {};
-                if (g.hatWasser) {
+                if (g.hatWasser && (g.zaehlerNeuWasser === null || g.zaehlerNeuWasser === undefined)) {
                     const waterInput = document.getElementById('inputWaterNew');
                     const wNewVal = waterInput ? waterInput.value : '';
                     updateData.zaehlerNeuWasser = wNewVal !== '' ? Number(wNewVal) : null;
                     updateData.fotoWasserUrl = userTempWaterPhoto;
                 }
-                if (g.hatStrom) {
+                if (g.hatStrom && (g.zaehlerNeuStrom === null || g.zaehlerNeuStrom === undefined)) {
                     updateData.zaehlerNeuStrom = pNewVal !== '' ? Number(pNewVal) : null;
                     updateData.fotoStromUrl = userTempPowerPhoto;
                 }
@@ -1808,6 +1843,62 @@
         };
 
         // App starten
+        function renderUserYearSelect() {
+            const sel = document.getElementById('userYearSelect');
+            if (!sel) return;
+            const curYear = settings.periode || '2024';
+            sel.innerHTML = `<option value="current">${curYear} (aktuell)</option>` +
+                archives.map(a => `<option value="${a.id}">${a.periode} (archiviert)</option>`).join('');
+            sel.value = selectedUserArchiveYear;
+        }
+
+        window.onUserYearChange = function(val) {
+            selectedUserArchiveYear = val;
+            renderUserView();
+        };
+
+        window.archiveCurrentYear = async function() {
+            const curYear = String(settings.periode || '2024').trim();
+            const nextYear = String((parseInt(curYear, 10) || 2024) + 1);
+            try {
+                // 1. Aktuelles Jahr komplett als unveränderlichen Schnappschuss speichern
+                const snapshotGardens = {};
+                gardens.forEach(g => {
+                    const b = calcGardenBill(g);
+                    snapshotGardens[g.id] = {
+                        gartenNr: g.gartenNr, name: g.name,
+                        hatWasser: !!g.hatWasser, hatStrom: !!g.hatStrom,
+                        zaehlerAltWasser: g.zaehlerAltWasser ?? 0, zaehlerNeuWasser: g.zaehlerNeuWasser ?? null,
+                        zaehlerAltStrom: g.zaehlerAltStrom ?? 0, zaehlerNeuStrom: g.zaehlerNeuStrom ?? null,
+                        ...b,
+                        zahlungStatus: g.zahlungStatus || 'offen',
+                        zahlungDatum: g.zahlungDatum || ''
+                    };
+                });
+                await setDoc(doc(archivesCol(), `year_${curYear}`), {
+                    periode: curYear,
+                    archivedAt: new Date().toISOString(),
+                    settings: { ...settings },
+                    gardens: snapshotGardens
+                });
+                // 2. Gärten für das neue Jahr zurücksetzen (Neustand -> Altstand)
+                for (const g of gardens) {
+                    await updateDoc(doc(gardensCol(), g.id), {
+                        zaehlerAltWasser: g.hatWasser && g.zaehlerNeuWasser !== null ? Number(g.zaehlerNeuWasser) : (g.zaehlerAltWasser ?? 0),
+                        zaehlerNeuWasser: null, fotoWasserUrl: '',
+                        zaehlerAltStrom: g.hatStrom && g.zaehlerNeuStrom !== null ? Number(g.zaehlerNeuStrom) : (g.zaehlerAltStrom ?? 0),
+                        zaehlerNeuStrom: null, fotoStromUrl: '',
+                        zahlungStatus: 'offen', zahlungMethode: '', zahlungNotiz: '', zahlungDatum: ''
+                    });
+                }
+                // 3. Periode um 1 hochzählen & Freigabe wieder sperren
+                await updateDoc(settingsDocRef(), { periode: nextYear, abrechnungFreigegeben: false });
+                showToast(`Jahr ${curYear} archiviert! Neues Jahr ${nextYear} ist bereit.`);
+            } catch (e) {
+                console.error(e);
+                showToast("Fehler beim Archivieren.", true);
+            }
+        };
         initApp();
     </script>
 </body>
