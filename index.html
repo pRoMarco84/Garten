@@ -505,9 +505,7 @@
                         </div>
                         <div class="flex items-center gap-2">
                             <label class="text-xs font-medium text-slate-600">Periode:</label>
-                            <input type="text" id="setPeriode" class="w-24 bg-sage-50 border border-sage-200 rounded-lg px-2.5 py-1.5 text-sm font-semibold text-center">
-                            <label class="text-xs font-medium text-slate-600 ml-2">MwSt. (%):</label>
-                            <input type="number" step="0.1" min="0" max="100" id="setTaxRate" oninput="updateBillingCalcPreview()" class="w-20 bg-sage-50 border border-sage-200 rounded-lg px-2.5 py-1.5 text-sm font-semibold text-center">            
+                            <input type="text" id="setPeriode" class="w-24 bg-sage-50 border border-sage-200 rounded-lg px-2.5 py-1.5 text-sm font-semibold text-center">    
                         </div>
                     </div>
 
@@ -562,6 +560,10 @@
                                     <label class="block text-xs text-slate-600 mb-1">Preis pro m³ (€)</label>
                                     <input type="number" step="0.001" id="setWaterPrice" oninput="autoCalcTotalCost('wasser')" class="w-full bg-white border border-blue-200 rounded-lg p-2 text-sm font-semibold text-blue-800">
                                 </div>
+                                <div>
+       <label class="block text-xs text-slate-600 mb-1">MwSt. Wasser (%)</label>
+       <input type="number" step="0.1" min="0" max="100" id="setWaterTaxRate" oninput="updateBillingCalcPreview()" class="w-full bg-white border border-blue-200 rounded-lg p-2 text-sm">
+   </div>
                             </div>
                             <button type="button" onclick="autoCalcUnitPrice('wasser')" class="text-xs font-medium text-blue-700 hover:underline">
                                 → Preis pro m³ automatisch aus (Gesamtkosten - Grundgebühr) / Hauptzähler berechnen
@@ -597,6 +599,10 @@
                                     <label class="block text-xs text-slate-600 mb-1">Preis pro kWh (€)</label>
                                     <input type="number" step="0.001" id="setPowerPrice" class="w-full bg-white border border-amber-200 rounded-lg p-2 text-sm font-semibold text-amber-800">
                                 </div>
+                                <div>
+       <label class="block text-xs text-slate-600 mb-1">MwSt. Strom (%)</label>
+       <input type="number" step="0.1" min="0" max="100" id="setPowerTaxRate" oninput="updateBillingCalcPreview()" class="w-full bg-white border border-amber-200 rounded-lg p-2 text-sm">
+   </div>
                                 <div>
                                     <label class="block text-xs text-slate-600 mb-1">Gesamtkosten (€)</label>
                                     <input type="number" step="0.01" id="setPowerTotalCost" oninput="updateBillingCalcPreview()" class="w-full bg-white border border-amber-200 rounded-lg p-2 text-sm">
@@ -1008,7 +1014,8 @@
             stromGesamtKosten: 820,
             stromGrundgebuehr: 150,
             stromPreisProKwh: 0.36,
-            mwstProzent: 19
+            wasserMwstProzent: 19,
+   stromMwstProzent: 19
         };
         // Aktuelle Sitzung: null | 'admin' | 'garden'
         let currentSessionRole = null;
@@ -1432,7 +1439,8 @@ const remBox = document.getElementById('adminReminderBoxes');
         function fillBillingForm() {
             const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
             setVal('setPeriode', settings.periode || '2026');
-            setVal('setTaxRate', settings.mwstProzent ?? 19);
+            setVal('setWaterTaxRate', settings.wasserMwstProzent ?? settings.mwstProzent ?? 19);
+   setVal('setPowerTaxRate', settings.stromMwstProzent ?? settings.mwstProzent ?? 19);
             setVal('setWaterMainAlt', settings.wasserHauptAlt ?? '');
             setVal('setWaterMainNew', settings.wasserHauptNeu ?? '');
             setVal('setPowerMainAlt', settings.stromHauptAlt ?? '');
@@ -1473,19 +1481,25 @@ const remBox = document.getElementById('adminReminderBoxes');
             document.getElementById('billWaterCost').textContent = fmtEur(b.waterCost);
             document.getElementById('billWaterBase').textContent = fmtEur(b.waterBase);
             document.getElementById('billTotal').textContent = fmtEur(b.total);
-            const taxRate = Number(settings.mwstProzent ?? 19);
-            const netAmount = b.total / (1 + taxRate / 100);
-            const taxAmount = b.total - netAmount;
-            const billTotalEl = document.getElementById('billTotal');
-            if (billTotalEl && billTotalEl.parentElement) {
-               let taxLine = document.getElementById('billTaxInfo');
-               if (!taxLine) {
-                   taxLine = document.createElement('div');
-                   taxLine.id = 'billTaxInfo';
-                   taxLine.className = 'flex justify-between text-xs text-slate-500 pt-1';
-                   billTotalEl.parentElement.insertAdjacentElement('afterend', taxLine);
-               }
-               taxLine.innerHTML = `<span>Enth. MwSt. (${fmtNum(taxRate, 1)} %)</span><span>${fmtEur(taxAmount)} (Netto: ${fmtEur(netAmount)})</span>`;
+          const wRate = Number(settings.wasserMwstProzent ?? settings.mwstProzent ?? 19);
+   const pRate = Number(settings.stromMwstProzent ?? settings.mwstProzent ?? 19);
+   const wSum = b.waterCost + b.waterBase + b.waterLossCost;
+   const pSum = b.powerCost + b.powerBase + b.powerLossCost;
+   const wNet = wSum / (1 + wRate / 100);
+   const pNet = pSum / (1 + pRate / 100);
+   const taxAmount = (wSum - wNet) + (pSum - pNet);
+   const netAmount = wNet + pNet;
+   const billTotalEl = document.getElementById('billTotal');
+   if (billTotalEl && billTotalEl.parentElement) {
+       let taxLine = document.getElementById('billTaxInfo');
+       if (!taxLine) {
+           taxLine = document.createElement('div');
+           taxLine.id = 'billTaxInfo';
+           taxLine.className = 'flex justify-between text-xs text-slate-500 pt-1';
+           billTotalEl.parentElement.insertAdjacentElement('afterend', taxLine);
+       }
+       taxLine.innerHTML = `<span>Enth. MwSt. (W ${fmtNum(wRate, 1)}% / S ${fmtNum(pRate, 1)}%)</span><span>${fmtEur(taxAmount)} (Netto: ${fmtEur(netAmount)})</span>`;
+   }
             }
             document.getElementById('inputContactName').value = g.name || '';
             document.getElementById('inputContactAddress').value = g.anschrift || '';
@@ -2115,7 +2129,8 @@ const remBox = document.getElementById('adminReminderBoxes');
                 await setDoc(settingsDocRef(), {
                     ...settings,
                     periode: String(getVal('setPeriode')).trim() || '2024',
-                    mwstProzent: getVal('setTaxRate') !== '' ? getNum('setTaxRate') : 19,
+                    wasserMwstProzent: getVal('setWaterTaxRate') !== '' ? getNum('setWaterTaxRate') : 19,
+   stromMwstProzent: getVal('setPowerTaxRate') !== '' ? getNum('setPowerTaxRate') : 19,
                     umlageVerlustAktiv: !!document.getElementById('setUmlageVerlust')?.checked,
                     abrechnungFreigegeben: !!document.getElementById('setAbrechnungFreigegeben')?.checked,
                     wasserHauptAlt: getVal('setWaterMainAlt') !== '' ? getNum('setWaterMainAlt') : null,
@@ -2211,12 +2226,17 @@ const remBox = document.getElementById('adminReminderBoxes');
             pdf.setFontSize(13);
             pdf.text('Gesamtbetrag:', 14, y);
             pdf.text(fmtEur(d.total), 196, y, { align: 'right' }); y += 6;
-   const taxRate = Number(s.mwstProzent ?? 19);
-   const netAmount = d.total / (1 + taxRate / 100);
-   const taxAmount = d.total - netAmount;
+  const wRate = Number(s.wasserMwstProzent ?? s.mwstProzent ?? 19);
+   const pRate = Number(s.stromMwstProzent ?? s.mwstProzent ?? 19);
+   const wSum = (d.waterCost || 0) + (d.waterBase || 0) + (d.waterLossCost || 0);
+   const pSum = (d.powerCost || 0) + (d.powerBase || 0) + (d.powerLossCost || 0);
+   const wNet = wSum / (1 + wRate / 100);
+   const pNet = pSum / (1 + pRate / 100);
+   const taxAmount = (wSum - wNet) + (pSum - pNet);
+   const netAmount = wNet + pNet;
    pdf.setFontSize(9);
    pdf.setTextColor(90);
-   pdf.text(`Enthaltene MwSt. (${fmtNum(taxRate, 1)} %): ${fmtEur(taxAmount)} (Netto: ${fmtEur(netAmount)})`, 14, y);
+   pdf.text(`Enth. MwSt. (W ${fmtNum(wRate, 1)}% / S ${fmtNum(pRate, 1)}%): ${fmtEur(taxAmount)} (Netto: ${fmtEur(netAmount)})`, 14, y);
    y += 8;
 
             pdf.setFontSize(10);
