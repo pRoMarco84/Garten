@@ -807,10 +807,14 @@
                                 </button>
                             </div>
                         </div>
-                        <div class="flex items-end pb-2">
+                        <div class="flex flex-wrap items-end gap-5 pb-2">
                             <label class="inline-flex items-center gap-2 cursor-pointer text-sm font-medium text-slate-700">
                                 <input type="checkbox" id="editHasPower" onchange="document.getElementById('editPowerSection').classList.toggle('hidden', !this.checked)" class="w-4 h-4 text-sage-600 rounded">
                                 Hat Stromanschluss
+                            </label>
+                            <label class="inline-flex items-center gap-2 cursor-pointer text-sm font-medium text-amber-800">
+                                <input type="checkbox" id="editInactive" class="w-4 h-4 accent-amber-600 rounded">
+                                Inaktiv
                             </label>
                         </div>
                     </div>
@@ -1180,14 +1184,24 @@
 
         // Abrechnung pro Garten berechnen
         function calcGardenBill(g) {
-            const waterUsers = Math.max(1, gardens.filter(x => x.hatWasser).length);
-            const powerUsers = Math.max(1, gardens.filter(x => x.hatStrom).length);
+            const activeGardens = gardens.filter(x => !x.inaktiv);
+            if (g.inaktiv) {
+                return { waterDiff: 0, waterCost: 0, waterBase: 0, waterLossM3: 0, waterLossCost: 0, powerDiff: 0, powerCost: 0, powerBase: 0, powerLossKwh: 0, powerLossCost: 0, total: 0 };
+            }
 
-            const waterSubSum = gardens.reduce((sum, x) => {
+            const gNr = String(g.gartenNr || '').trim();
+            // Eindeutige Gartennummern zählen, damit ein Pächterwechsel die Gesamtanzahl nicht erhöht
+            const waterUsers = new Set(activeGardens.filter(x => x.hatWasser).map(x => String(x.gartenNr || '').trim())).size || 1;
+            const powerUsers = new Set(activeGardens.filter(x => x.hatStrom).map(x => String(x.gartenNr || '').trim())).size || 1;
+            // Anteil innerhalb derselben Gartennummer (z. B. 2 bei Pächterwechsel -> 50/50)
+            const waterShares = activeGardens.filter(x => x.hatWasser && String(x.gartenNr || '').trim() === gNr).length || 1;
+            const powerShares = activeGardens.filter(x => x.hatStrom && String(x.gartenNr || '').trim() === gNr).length || 1;
+
+            const waterSubSum = activeGardens.reduce((sum, x) => {
                 if (!x.hatWasser || x.zaehlerNeuWasser === null || x.zaehlerNeuWasser === undefined) return sum;
                 return sum + Math.max(0, Number(x.zaehlerNeuWasser) - Number(x.zaehlerAltWasser || 0));
             }, 0);
-            const powerSubSum = gardens.reduce((sum, x) => {
+            const powerSubSum = activeGardens.reduce((sum, x) => {
                 if (!x.hatStrom || x.zaehlerNeuStrom === null || x.zaehlerNeuStrom === undefined) return sum;
                 return sum + Math.max(0, Number(x.zaehlerNeuStrom) - Number(x.zaehlerAltStrom || 0));
             }, 0);
@@ -1201,13 +1215,13 @@
 
             const waterCost = g.hatWasser ? waterDiff * Number(settings.wasserPreisProM3 || 0) : 0;
             const powerCost = g.hatStrom ? powerDiff * Number(settings.stromPreisProKwh || 0) : 0;
-            const waterBase = g.hatWasser ? Number(settings.wasserGrundgebuehr || 0) / waterUsers : 0;
-            const powerBase = g.hatStrom ? Number(settings.stromGrundgebuehr || 0) / powerUsers : 0;
+            const waterBase = g.hatWasser ? (Number(settings.wasserGrundgebuehr || 0) / waterUsers) / waterShares : 0;
+            const powerBase = g.hatStrom ? (Number(settings.stromGrundgebuehr || 0) / powerUsers) / powerShares : 0;
 
             const totalWaterLossM3 = settings.umlageVerlustAktiv ? Math.max(0, Number(settings.wasserHauptVerbrauch || 0) - waterSubSum) : 0;
             const totalPowerLossKwh = settings.umlageVerlustAktiv ? Math.max(0, Number(settings.stromHauptVerbrauch || 0) - powerSubSum) : 0;
-            const waterLossM3 = g.hatWasser ? totalWaterLossM3 / waterUsers : 0;
-            const powerLossKwh = g.hatStrom ? totalPowerLossKwh / powerUsers : 0;
+            const waterLossM3 = g.hatWasser ? (totalWaterLossM3 / waterUsers) / waterShares : 0;
+            const powerLossKwh = g.hatStrom ? (totalPowerLossKwh / powerUsers) / powerShares : 0;
             const waterLossCost = waterLossM3 * Number(settings.wasserPreisProM3 || 0);
             const powerLossCost = powerLossKwh * Number(settings.stromPreisProKwh || 0);
 
@@ -1240,15 +1254,16 @@ const remBox = document.getElementById('adminReminderBoxes');
                 const cleanPhone = (p) => String(p || '').replace(/[^0-9+]/g, '');
                 const waPhone = (p) => String(p || '').replace(/[^0-9]/g, '').replace(/^0/, '49');
 
-                // 1. Zähler offen (nur Wasser -> prüft Wasser, nur Strom -> prüft Strom, beides -> prüft beides)
-                const missingMeters = gardens.filter(g => {
+               const activeGardens = gardens.filter(x => !x.inaktiv);
+                // 1. Zähler offen (nur aktive Gärten)
+                const missingMeters = activeGardens.filter(g => {
                     const needW = g.hatWasser && (g.zaehlerNeuWasser === null || g.zaehlerNeuWasser === undefined);
                     const needP = g.hatStrom && (g.zaehlerNeuStrom === null || g.zaehlerNeuStrom === undefined);
                     return needW || needP;
                 });
-                // 2. Zahlung noch nicht vom Nutzer gemeldet ('offen')
+                // 2. Zahlung noch nicht vom Nutzer gemeldet ('offen', nur aktive Gärten)
                 const missingPay = settings.abrechnungFreigegeben
-                    ? gardens.filter(g => (g.zahlungStatus || 'offen') === 'offen')
+                    ? activeGardens.filter(g => (g.zahlungStatus || 'offen') === 'offen')
                     : [];
 
                 let html = '';
@@ -1804,6 +1819,7 @@ const remBox = document.getElementById('adminReminderBoxes');
             document.getElementById('editAddress').value = g.anschrift || '';
             document.getElementById('editPin').value = g.pin || genRandomPin();
             document.getElementById('editHasPower').checked = !!g.hatStrom;
+            document.getElementById('editInactive').checked = !!g.inaktiv;
             document.getElementById('editPowerSection').classList.toggle('hidden', !g.hatStrom);
 
             document.getElementById('editWaterAlt').value = g.zaehlerAltWasser ?? 0;
@@ -1916,6 +1932,7 @@ const remBox = document.getElementById('adminReminderBoxes');
                     anschrift: document.getElementById('editAddress').value.trim(),
                     pin: document.getElementById('editPin').value.trim() || g.pin,
                     hatStrom: hasPower,
+                    inaktiv: document.getElementById('editInactive').checked,
                     zaehlerAltWasser: Number(document.getElementById('editWaterAlt').value || 0),
                     zaehlerNeuWasser: wNewVal !== '' ? Number(wNewVal) : null,
                     fotoWasserUrl: editTempWaterPhoto,
