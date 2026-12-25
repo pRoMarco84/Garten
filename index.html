@@ -1302,6 +1302,10 @@
             updateUserPhotoPreview('wasser', userTempWaterPhoto);
             updateUserPhotoPreview('strom', userTempPowerPhoto);
             updateLiveConsumption();
+            const waterCardEl = document.getElementById('userWaterCard');
+            if (waterCardEl) waterCardEl.classList.toggle('hidden', !g.hatWasser);
+            const billWaterRowEl = document.getElementById('billWaterRow');
+            if (billWaterRowEl) billWaterRowEl.classList.toggle('hidden', !g.hatWasser);
             if (g.hatStrom) {
                 document.getElementById('userPowerCard').classList.remove('hidden');
                 document.getElementById('billPowerRow').classList.remove('hidden');
@@ -1398,10 +1402,13 @@
             try {
                 const waterInput = document.getElementById('inputWaterNew');
                 const wNewVal = waterInput ? waterInput.value : '';
-                const updateData = {
-                    zaehlerNeuWasser: wNewVal !== '' ? Number(wNewVal) : null,
-                    fotoWasserUrl: userTempWaterPhoto
-                };
+                const updateData = {};
+                if (g.hatWasser) {
+                    const waterInput = document.getElementById('inputWaterNew');
+                    const wNewVal = waterInput ? waterInput.value : '';
+                    updateData.zaehlerNeuWasser = wNewVal !== '' ? Number(wNewVal) : null;
+                    updateData.fotoWasserUrl = userTempWaterPhoto;
+                }
                 if (g.hatStrom) {
                     updateData.zaehlerNeuStrom = pNewVal !== '' ? Number(pNewVal) : null;
                     updateData.fotoStromUrl = userTempPowerPhoto;
