@@ -549,7 +549,7 @@
                                 </div>
                                 <div>
                                     <label class="block text-xs text-slate-600 mb-1">Preis pro m³ (€)</label>
-                                    <input type="number" step="0.001" id="setWaterPrice" class="w-full bg-white border border-blue-200 rounded-lg p-2 text-sm font-semibold text-blue-800">
+                                    <input type="number" step="0.001" id="setWaterPrice" oninput="autoCalcTotalCost('wasser')" class="w-full bg-white border border-blue-200 rounded-lg p-2 text-sm font-semibold text-blue-800">
                                 </div>
                             </div>
                             <button type="button" onclick="autoCalcUnitPrice('wasser')" class="text-xs font-medium text-blue-700 hover:underline">
@@ -571,8 +571,8 @@
                             </h3>
                             <div class="grid grid-cols-2 gap-3">
                                 <div>
-                                    <label class="block text-xs text-slate-600 mb-1">Hauptzähler (kWh)</label>
-                                    <input type="number" step="0.1" id="setPowerMain" oninput="updateBillingCalcPreview()" class="w-full bg-white border border-amber-200 rounded-lg p-2 text-sm">
+                                    <label class="block text-xs text-slate-600 mb-1">Preis pro kWh (€)</label>
+                                    <input type="number" step="0.001" id="setPowerPrice" oninput="autoCalcTotalCost('strom')" class="w-full bg-white border border-amber-200 rounded-lg p-2 text-sm font-semibold text-amber-800">
                                 </div>
                                 <div>
                                     <label class="block text-xs text-slate-600 mb-1">Gesamtkosten (€)</label>
@@ -1430,6 +1430,7 @@ const remBox = document.getElementById('adminReminderBoxes');
             if (c2) c2.checked = !!settings.abrechnungFreigegeben;
             const wEl = document.getElementById('calcWaterUsers');
             if (wEl) wEl.textContent = gardens.filter(g => g.hatWasser).length;
+            if (typeof updateBillingCalcPreview === 'function') updateBillingCalcPreview();
             const pEl = document.getElementById('calcPowerUsers');
             if (pEl) pEl.textContent = gardens.filter(g => g.hatStrom).length;
         }
@@ -2185,6 +2186,56 @@ const remBox = document.getElementById('adminReminderBoxes');
                 console.error(e);
                 showToast("Fehler beim Speichern.", true);
             }
+        };
+        window.autoCalcTotalCost = function(type) {
+            const isW = type === 'wasser';
+            const main = Number(document.getElementById(isW ? 'setWaterMain' : 'setPowerMain')?.value || 0);
+            const base = Number(document.getElementById(isW ? 'setWaterBase' : 'setPowerBase')?.value || 0);
+            const price = Number(document.getElementById(isW ? 'setWaterPrice' : 'setPowerPrice')?.value || 0);
+            const totalEl = document.getElementById(isW ? 'setWaterTotalCost' : 'setPowerTotalCost');
+            if (totalEl && price > 0) {
+                totalEl.value = (base + (main * price)).toFixed(2);
+            }
+            if (typeof updateBillingCalcPreview === 'function') updateBillingCalcPreview();
+        };
+        window.updateBillingCalcPreview = function() {
+            const activeGardens = gardens.filter(x => !x.inaktiv);
+            const waterUsers = new Set(activeGardens.filter(x => x.hatWasser).map(x => String(x.gartenNr || '').trim())).size || 1;
+            const powerUsers = new Set(activeGardens.filter(x => x.hatStrom).map(x => String(x.gartenNr || '').trim())).size || 1;
+            const umlage = !!document.getElementById('setUmlageVerlust')?.checked;
+
+            // Wasser
+            const wMain = Number(document.getElementById('setWaterMain')?.value || 0);
+            const wBase = Number(document.getElementById('setWaterBase')?.value || 0);
+            const wPrice = Number(document.getElementById('setWaterPrice')?.value || 0);
+            const wSubSum = activeGardens.reduce((sum, x) => {
+                if (!x.hatWasser || x.zaehlerNeuWasser === null || x.zaehlerNeuWasser === undefined) return sum;
+                return sum + Math.max(0, Number(x.zaehlerNeuWasser) - Number(x.zaehlerAltWasser || 0));
+            }, 0);
+            const wDiff = wMain - wSubSum;
+            const wLossPerUser = umlage && wDiff > 0 ? (wDiff / waterUsers) * wPrice : 0;
+
+            const setText = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+            setText('previewWaterBasePerUser', fmtEur(wBase / waterUsers));
+            setText('previewWaterSubSum', `${fmtNum(wSubSum, 2)} m³`);
+            setText('previewWaterDiff', `${fmtNum(wDiff, 2)} m³`);
+            setText('previewWaterLossPerUser', fmtEur(wLossPerUser));
+
+            // Strom
+            const pMain = Number(document.getElementById('setPowerMain')?.value || 0);
+            const pBase = Number(document.getElementById('setPowerBase')?.value || 0);
+            const pPrice = Number(document.getElementById('setPowerPrice')?.value || 0);
+            const pSubSum = activeGardens.reduce((sum, x) => {
+                if (!x.hatStrom || x.zaehlerNeuStrom === null || x.zaehlerNeuStrom === undefined) return sum;
+                return sum + Math.max(0, Number(x.zaehlerNeuStrom) - Number(x.zaehlerAltStrom || 0));
+            }, 0);
+            const pDiff = pMain - pSubSum;
+            const pLossPerUser = umlage && pDiff > 0 ? (pDiff / powerUsers) * pPrice : 0;
+
+            setText('previewPowerBasePerUser', fmtEur(pBase / powerUsers));
+            setText('previewPowerSubSum', `${fmtNum(pSubSum, 1)} kWh`);
+            setText('previewPowerDiff', `${fmtNum(pDiff, 1)} kWh`);
+            setText('previewPowerLossPerUser', fmtEur(pLossPerUser));
         };
         initApp();
     </script>
