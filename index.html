@@ -1330,14 +1330,16 @@ const remBox = document.getElementById('adminReminderBoxes');
             
             tbody.innerHTML = gardens.map(g => {
                 const b = calcGardenBill(g);
+                const rowClass = g.inaktiv ? 'bg-slate-50 opacity-60' : 'hover:bg-sage-50/70';
+                const inactiveBadge = g.inaktiv ? '<span class="ml-1.5 px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 text-[10px] font-semibold">Inaktiv</span>' : '';
                 const statusBadge = g.zahlungStatus === 'bestaetigt'
                     ? '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">🟢 Bestätigt</span>'
                     : g.zahlungStatus === 'gemeldet'
                         ? '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">🟡 Gemeldet</span>'
                         : '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-800">🔴 Offen</span>';
                 return `
-                    <tr class="hover:bg-sage-50/70">
-                        <td class="px-4 py-3 font-medium text-sage-900">Garten ${g.gartenNr} – ${g.name}<div class="text-xs text-slate-400 font-mono">PIN: ${g.pin || '-'}</div></td>
+                    <tr class="${rowClass}">
+                        <td class="px-4 py-3 font-medium text-sage-900">Garten ${g.gartenNr} – ${g.name}${inactiveBadge}<div class="text-xs text-slate-400 font-mono">PIN: ${g.pin || '-'}</div></td>
                         <td class="px-4 py-3 text-xs text-slate-600">${g.telefon || '-'}<br>${g.anschrift || ''}</td>
                         <td class="px-4 py-3 text-xs">${g.hatWasser ? (g.zaehlerNeuWasser !== null ? `${g.zaehlerNeuWasser} m³ (${fmtNum(b.waterDiff, 2)} m³)` : 'offen') : '-'}</td>
                         <td class="px-4 py-3 text-xs">${g.hatStrom ? (g.zaehlerNeuStrom !== null ? `${g.zaehlerNeuStrom} kWh (${fmtNum(b.powerDiff, 1)} kWh)` : 'offen') : '-'}</td>
