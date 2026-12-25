@@ -1500,8 +1500,8 @@ const remBox = document.getElementById('adminReminderBoxes');
        }
        taxLine.innerHTML = `<span>Enth. MwSt. (W ${fmtNum(wRate, 1)}% / S ${fmtNum(pRate, 1)}%)</span><span>${fmtEur(taxAmount)} (Netto: ${fmtEur(netAmount)})</span>`;
    }
-            }
-            document.getElementById('inputContactName').value = g.name || '';
+        
+        document.getElementById('inputContactName').value = g.name || '';
             document.getElementById('inputContactAddress').value = g.anschrift || '';
             document.getElementById('inputContactPhone').value = g.telefon || '';
             const waterOldEl = document.getElementById('userWaterOld');
