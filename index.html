@@ -916,6 +916,8 @@
         let selectedGardenId = '';
         let editTempWaterPhoto = '';
         let editTempPowerPhoto = '';
+        let userTempWaterPhoto = '';
+        let userTempPowerPhoto = '';
 
         // Zufällige 4-stellige PIN generieren
         function genRandomPin() {
@@ -1250,6 +1252,13 @@
             document.getElementById('inputContactName').value = g.name || '';
             document.getElementById('inputContactAddress').value = g.anschrift || '';
             document.getElementById('inputContactPhone').value = g.telefon || '';
+            const powerNewEl = document.getElementById('inputPowerNew');
+            if (powerNewEl) powerNewEl.value = g.zaehlerNeuStrom ?? '';
+            userTempWaterPhoto = g.fotoWasserUrl || '';
+            userTempPowerPhoto = g.fotoStromUrl || '';
+            updateUserPhotoPreview('wasser', userTempWaterPhoto);
+            updateUserPhotoPreview('strom', userTempPowerPhoto);
+            updateLiveConsumption();
             if (g.hatStrom) {
                 document.getElementById('userPowerCard').classList.remove('hidden');
                 document.getElementById('billPowerRow').classList.remove('hidden');
@@ -1266,7 +1275,124 @@
             document.getElementById('userPdfReleasedBox').classList.toggle('hidden', !released);
             document.getElementById('userPdfLockedBox').classList.toggle('hidden', released);
         }
+// ===================================================================
+        // NUTZER-AKTIONEN (Zählerstände, Fotos, Kontaktdaten, Zahlung)
+        // ===================================================================
+        function updateUserPhotoPreview(type, url) {
+            const box = document.getElementById(type === 'wasser' ? 'waterPhotoPreviewContainer' : 'powerPhotoPreviewContainer');
+            const img = document.getElementById(type === 'wasser' ? 'waterPhotoPreview' : 'powerPhotoPreview');
+            if (!box || !img) return;
+            if (url) {
+                img.src = url;
+                box.classList.remove('hidden');
+                box.classList.add('flex');
+            } else {
+                img.src = '';
+                box.classList.add('hidden');
+                box.classList.remove('flex');
+            }
+        }
 
+        window.handlePhotoUpload = function(event, type) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    const maxDim = 800;
+                    let w = img.width, h = img.height;
+                    if (w > maxDim || h > maxDim) {
+                        if (w > h) { h = (h / w) * maxDim; w = maxDim; }
+                        else { w = (w / h) * maxDim; h = maxDim; }
+                    }
+                    canvas.width = w;
+                    canvas.height = h;
+                    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                    const dataUrl = canvas.toDataURL('image/jpeg', 0.65);
+                    if (type === 'wasser') userTempWaterPhoto = dataUrl;
+                    else userTempPowerPhoto = dataUrl;
+                    updateUserPhotoPreview(type, dataUrl);
+                    showToast("Foto angehängt! Bitte noch auf Speichern klicken.");
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        };
+
+        window.removePhoto = function(type) {
+            if (type === 'wasser') userTempWaterPhoto = '';
+            else userTempPowerPhoto = '';
+            updateUserPhotoPreview(type, '');
+        };
+
+        window.updateLiveConsumption = function() {
+            const g = gardens.find(x => x.id === selectedGardenId);
+            if (!g) return;
+            const powerInput = document.getElementById('inputPowerNew');
+            const powerDiffEl = document.getElementById('livePowerDiff');
+            if (powerInput && powerDiffEl) {
+                const val = powerInput.value;
+                const diff = val !== '' ? Math.max(0, Number(val) - Number(g.zaehlerAltStrom || 0)) : 0;
+                powerDiffEl.textContent = fmtNum(diff, 1);
+            }
+        };
+
+        window.saveMeterReadings = async function() {
+            const g = gardens.find(x => x.id === selectedGardenId);
+            if (!g) return;
+            const powerInput = document.getElementById('inputPowerNew');
+            const pNewVal = powerInput ? powerInput.value : '';
+            try {
+                const updateData = { fotoWasserUrl: userTempWaterPhoto };
+                if (g.hatStrom) {
+                    updateData.zaehlerNeuStrom = pNewVal !== '' ? Number(pNewVal) : null;
+                    updateData.fotoStromUrl = userTempPowerPhoto;
+                }
+                await updateDoc(doc(gardensCol(), g.id), updateData);
+                showToast("Zählerstände & Fotos gespeichert!");
+            } catch (e) {
+                console.error(e);
+                showToast("Fehler beim Speichern.", true);
+            }
+        };
+
+        window.saveContactData = async function() {
+            const g = gardens.find(x => x.id === selectedGardenId);
+            if (!g) return;
+            try {
+                await updateDoc(doc(gardensCol(), g.id), {
+                    name: document.getElementById('inputContactName').value.trim(),
+                    anschrift: document.getElementById('inputContactAddress').value.trim(),
+                    telefon: document.getElementById('inputContactPhone').value.trim()
+                });
+                showToast("Kontaktdaten gespeichert!");
+            } catch (e) {
+                console.error(e);
+                showToast("Fehler beim Speichern.", true);
+            }
+        };
+
+        window.reportPayment = async function() {
+            const g = gardens.find(x => x.id === selectedGardenId);
+            if (!g) return;
+            const methodEl = document.querySelector('input[name="payMethod"]:checked');
+            const method = methodEl ? methodEl.value : 'Überweisung';
+            const note = document.getElementById('inputPayNote').value.trim();
+            try {
+                await updateDoc(doc(gardensCol(), g.id), {
+                    zahlungStatus: 'gemeldet',
+                    zahlungMethode: method,
+                    zahlungNotiz: note,
+                    zahlungDatum: new Date().toLocaleDateString('de-DE')
+                });
+                showToast("Zahlung gemeldet! Der Verwalter prüft sie.");
+            } catch (e) {
+                console.error(e);
+                showToast("Fehler beim Melden der Zahlung.", true);
+            }
+        };
         // Beispieldaten anlegen, falls leer
         async function seedInitialDataIfNeeded() {
             if (!currentUser) return;
