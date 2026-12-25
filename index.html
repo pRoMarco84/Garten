@@ -1933,6 +1933,90 @@
                 showToast("Fehler beim Speichern.", true);
             }
         };
+        window.downloadInvoicePDF = function() {
+            if (!window.jspdf || !window.jspdf.jsPDF) {
+                return showToast("PDF-Bibliothek konnte nicht geladen werden.", true);
+            }
+            const g = gardens.find(x => x.id === selectedGardenId);
+            if (!g) return showToast("Kein Garten ausgewählt.", true);
+
+            const isArchive = selectedUserArchiveYear !== 'current';
+            const arch = isArchive ? archives.find(a => a.id === selectedUserArchiveYear) : null;
+            const s = (arch && arch.settings) ? arch.settings : settings;
+            const d = (arch && arch.gardens && arch.gardens[g.id]) ? arch.gardens[g.id] : { ...g, ...calcGardenBill(g) };
+            const periode = s.periode || '2024';
+
+            const { jsPDF } = window.jspdf;
+            const pdf = new jsPDF();
+            let y = 20;
+
+            pdf.setFontSize(18);
+            pdf.text(`Abrechnung ${periode}`, 14, y); y += 8;
+            pdf.setFontSize(10);
+            pdf.setTextColor(90);
+            pdf.text(s.verwalterName || 'Garten-Verwaltung', 14, y); y += 5;
+            if (s.verwalterAdresse) { pdf.text(s.verwalterAdresse, 14, y); y += 5; }
+
+            y += 6;
+            pdf.setTextColor(0);
+            pdf.setFontSize(11);
+            pdf.text(`Garten ${d.gartenNr || g.gartenNr} – ${d.name || g.name}`, 14, y); y += 5;
+            if (g.anschrift) { pdf.setFontSize(10); pdf.text(g.anschrift, 14, y); y += 5; }
+            pdf.setFontSize(10);
+            pdf.text(`Datum: ${new Date().toLocaleDateString('de-DE')}`, 14, y); y += 10;
+
+            pdf.setDrawColor(200);
+            pdf.line(14, y, 196, y); y += 8;
+
+            if (d.hatWasser) {
+                pdf.setFontSize(11); pdf.text('Wasser', 14, y); y += 6;
+                pdf.setFontSize(10);
+                pdf.text(`Zählerstand: ${d.zaehlerAltWasser ?? 0} m³ -> ${d.zaehlerNeuWasser ?? '-'} m³ (Verbrauch: ${fmtNum(d.waterDiff, 2)} m³)`, 18, y); y += 5;
+                pdf.text(`Verbrauchskosten (${fmtNum(d.waterDiff, 2)} m³ × ${fmtNum(s.wasserPreisProM3, 2)} €)`, 18, y);
+                pdf.text(fmtEur(d.waterCost), 196, y, { align: 'right' }); y += 5;
+                pdf.text('Anteilige Grundgebühr Wasser', 18, y);
+                pdf.text(fmtEur(d.waterBase), 196, y, { align: 'right' }); y += 5;
+                if (d.waterLossCost > 0) {
+                    pdf.text(`Anteiliger Verlust (${fmtNum(d.waterLossM3, 2)} m³)`, 18, y);
+                    pdf.text(fmtEur(d.waterLossCost), 196, y, { align: 'right' }); y += 5;
+                }
+                y += 4;
+            }
+
+            if (d.hatStrom) {
+                pdf.setFontSize(11); pdf.text('Strom', 14, y); y += 6;
+                pdf.setFontSize(10);
+                pdf.text(`Zählerstand: ${d.zaehlerAltStrom ?? 0} kWh -> ${d.zaehlerNeuStrom ?? '-'} kWh (Verbrauch: ${fmtNum(d.powerDiff, 1)} kWh)`, 18, y); y += 5;
+                pdf.text(`Verbrauchskosten (${fmtNum(d.powerDiff, 1)} kWh × ${fmtNum(s.stromPreisProKwh, 2)} €)`, 18, y);
+                pdf.text(fmtEur(d.powerCost), 196, y, { align: 'right' }); y += 5;
+                pdf.text('Anteilige Grundgebühr Strom', 18, y);
+                pdf.text(fmtEur(d.powerBase), 196, y, { align: 'right' }); y += 5;
+                if (d.powerLossCost > 0) {
+                    pdf.text(`Anteiliger Verlust (${fmtNum(d.powerLossKwh, 2)} kWh)`, 18, y);
+                    pdf.text(fmtEur(d.powerLossCost), 196, y, { align: 'right' }); y += 5;
+                }
+                y += 4;
+            }
+
+            pdf.line(14, y, 196, y); y += 8;
+            pdf.setFontSize(13);
+            pdf.text('Gesamtbetrag:', 14, y);
+            pdf.text(fmtEur(d.total), 196, y, { align: 'right' }); y += 12;
+
+            pdf.setFontSize(10);
+            pdf.setTextColor(70);
+            if (s.zahlungsziel) { pdf.text(`Zahlungsziel: ${s.zahlungsziel}`, 14, y); y += 5; }
+            if (s.verwalterIban) { pdf.text(`IBAN: ${s.verwalterIban}`, 14, y); y += 5; }
+            if (s.verwalterPaypal) { pdf.text(`PayPal: ${s.verwalterPaypal}`, 14, y); y += 5; }
+            if (d.zahlungStatus === 'bestaetigt') {
+                y += 4;
+                pdf.setTextColor(16, 120, 70);
+                pdf.text(`Status: Bezahlt${d.zahlungDatum ? ' am ' + d.zahlungDatum : ''}`, 14, y);
+            }
+
+            pdf.save(`Rechnung_Garten_${d.gartenNr || g.gartenNr}_${periode}.pdf`);
+            showToast("PDF-Rechnung wird heruntergeladen!");
+        };
         initApp();
     </script>
 </body>
