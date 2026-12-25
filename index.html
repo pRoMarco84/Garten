@@ -468,6 +468,9 @@
                     </div>
                 </div>
 
+                <!-- Automatische Erinnerungs-Boxen (Zähler offen / Zahlung offen) -->
+                <div id="adminReminderBoxes" class="grid grid-cols-1 lg:grid-cols-2 gap-3 hidden"></div>
+                
                 <!-- Tabelle -->
                 <div class="bg-white rounded-2xl border border-sage-200 shadow-sm overflow-hidden">
                     <div class="overflow-x-auto">
@@ -631,6 +634,10 @@
                             <button onclick="archiveCurrentYear()" class="bg-amber-600 hover:bg-amber-700 text-white font-semibold px-5 py-2.5 rounded-xl shadow-sm transition flex items-center gap-2 text-sm">
                                 <i data-lucide="archive" class="w-4 h-4"></i>
                                 Jahr abschließen &amp; neues Jahr starten
+                            </button>
+                            <button type="button" onclick="window.open('https://wa.me/?text=' + encodeURIComponent('📄 Die Garten-Abrechnung ' + (settings.periode || '2026') + ' ist jetzt im Portal freigegeben!\nHier kannst du sie herunterladen und deine Zahlung melden: ' + window.location.href), '_blank')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-5 py-2.5 rounded-xl shadow-sm transition flex items-center gap-2 text-sm">
+                                <i data-lucide="share-2" class="w-4 h-4"></i>
+                                Abrechnung per WhatsApp teilen
                             </button>
                             <button onclick="saveBillingSettings()" class="bg-sage-600 hover:bg-sage-700 text-white font-semibold px-6 py-2.5 rounded-xl shadow-sm transition flex items-center gap-2">
                                 <i data-lucide="save" class="w-4 h-4"></i>
@@ -1227,6 +1234,85 @@
             document.getElementById('kpiPeriod').textContent = settings.periode || '2026';
             document.getElementById('kpiMetersDone').textContent = metersDone;
 
+const remBox = document.getElementById('adminReminderBoxes');
+            if (remBox) {
+                const periode = settings.periode || '2026';
+                const cleanPhone = (p) => String(p || '').replace(/[^0-9+]/g, '');
+                const waPhone = (p) => String(p || '').replace(/[^0-9]/g, '').replace(/^0/, '49');
+
+                // 1. Zähler offen (nur Wasser -> prüft Wasser, nur Strom -> prüft Strom, beides -> prüft beides)
+                const missingMeters = gardens.filter(g => {
+                    const needW = g.hatWasser && (g.zaehlerNeuWasser === null || g.zaehlerNeuWasser === undefined);
+                    const needP = g.hatStrom && (g.zaehlerNeuStrom === null || g.zaehlerNeuStrom === undefined);
+                    return needW || needP;
+                });
+                // 2. Zahlung noch nicht vom Nutzer gemeldet ('offen')
+                const missingPay = settings.abrechnungFreigegeben
+                    ? gardens.filter(g => (g.zahlungStatus || 'offen') === 'offen')
+                    : [];
+
+                let html = '';
+                if (missingMeters.length > 0 && !settings.abrechnungFreigegeben) {
+                    const smsNums = missingMeters.map(g => cleanPhone(g.telefon)).filter(Boolean).join(',');
+                    const smsText = `Hallo, kleine Erinnerung: Bitte trage noch deinen Zählerstand für ${periode} im Garten-Portal ein: ${window.location.href}`;
+                    html += `
+                        <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2.5">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="text-xs font-bold text-amber-900">⏳ Zählerstand offen (${missingMeters.length})</span>
+                                ${smsNums ? `<a href="sms:${smsNums}?body=${encodeURIComponent(smsText)}" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold">Sammel-SMS an alle</a>` : ''}
+                            </div>
+                            <div class="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                                ${missingMeters.map(g => {
+                                    const txt = `Hallo ${g.name}, kleine Erinnerung: Bitte trage noch deinen Zählerstand für ${periode} im Garten-Portal ein: ${window.location.href}`;
+                                    return `
+                                        <div class="flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-xl border border-amber-100 text-xs">
+                                            <span class="font-medium text-slate-800 truncate">Garten ${g.gartenNr} – ${g.name}</span>
+                                            ${g.telefon ? `
+                                                <div class="flex gap-1 shrink-0">
+                                                    <a href="sms:${cleanPhone(g.telefon)}?body=${encodeURIComponent(txt)}" class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 font-semibold text-[10px]">SMS</a>
+                                                    <a href="https://wa.me/${waPhone(g.telefon)}?text=${encodeURIComponent(txt)}" target="_blank" class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold text-[10px]">WA</a>
+                                                </div>
+                                            ` : '<span class="text-[10px] text-slate-400">keine Nr.</span>'}
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+                    `;
+                }
+                if (missingPay.length > 0) {
+                    const smsNums = missingPay.map(g => cleanPhone(g.telefon)).filter(Boolean).join(',');
+                    const smsText = `Hallo, kleine Erinnerung: Deine Garten-Abrechnung ${periode} ist noch offen. Bitte schau im Portal vorbei: ${window.location.href}`;
+                    html += `
+                        <div class="bg-red-50 border border-red-200 rounded-2xl p-4 space-y-2.5">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="text-xs font-bold text-red-900">💶 Zahlung noch nicht gemeldet (${missingPay.length})</span>
+                                ${smsNums ? `<a href="sms:${smsNums}?body=${encodeURIComponent(smsText)}" class="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-semibold">Sammel-SMS an alle</a>` : ''}
+                            </div>
+                            <div class="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                                ${missingPay.map(g => {
+                                    const b = calcGardenBill(g);
+                                    const txt = `Hallo ${g.name}, kurze Erinnerung an die offene Garten-Abrechnung ${periode} in Höhe von ${fmtEur(b.total)}. Hier geht's zum Portal: ${window.location.href}`;
+                                    return `
+                                        <div class="flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-xl border border-red-100 text-xs">
+                                            <span class="font-medium text-slate-800 truncate">Garten ${g.gartenNr} – ${g.name} (${fmtEur(b.total)})</span>
+                                            ${g.telefon ? `
+                                                <div class="flex gap-1 shrink-0">
+                                                    <a href="sms:${cleanPhone(g.telefon)}?body=${encodeURIComponent(txt)}" class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 font-semibold text-[10px]">SMS</a>
+                                                    <a href="https://wa.me/${waPhone(g.telefon)}?text=${encodeURIComponent(txt)}" target="_blank" class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold text-[10px]">WA</a>
+                                                </div>
+                                            ` : '<span class="text-[10px] text-slate-400">keine Nr.</span>'}
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+                    `;
+                }
+                remBox.innerHTML = html;
+                remBox.classList.toggle('hidden', !html);
+            }
+            
             tbody.innerHTML = gardens.map(g => {
                 const b = calcGardenBill(g);
                 const statusBadge = g.zahlungStatus === 'bestaetigt'
@@ -1294,7 +1380,10 @@
                                 <div class="text-xs text-slate-600 pt-1">${missingText}</div>
                                 <div class="flex items-center justify-between pt-2 border-t border-sage-100 text-xs">
                                     <span class="text-slate-500">Bestätigt: <strong>${doneCount} / ${gardens.length}</strong></span>
-                                    <button onclick="deleteTask('${t.id}')" class="text-red-600 hover:underline font-medium">Löschen</button>
+                                    <div class="flex items-center gap-3">
+                                        <a href="https://wa.me/?text=${encodeURIComponent(`📌 Neuer Gartentermin / Aufgabe:\n*${t.titel}*\n${t.frist ? 'Frist: ' + t.frist + '\n' : ''}${t.beschreibung ? t.beschreibung + '\n' : ''}Hier abhaken: ${window.location.href}`)}" target="_blank" class="text-emerald-700 hover:underline font-semibold">WhatsApp teilen</a>
+                                        <button onclick="deleteTask('${t.id}')" class="text-red-600 hover:underline font-medium">Löschen</button>
+                                    </div>
                                 </div>
                             `;
                         })()}
