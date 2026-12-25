@@ -671,12 +671,20 @@
                                     <th class="px-4 py-3">Anschlüsse</th>
                                     <th class="px-4 py-3">Vorjahresstände</th>
                                     <th class="px-4 py-3 text-right">Aktion</th>
+                                    <th class="px-4 py-3 text-center">Auswahl</th>
                                 </tr>
                             </thead>
                             <tbody id="adminManageTableBody" class="divide-y divide-sage-100">
                                 <!-- Dynamisch befüllt -->
                             </tbody>
                         </table>
+                    </div>
+                    <div class="px-4 py-3 bg-sage-50 border-t border-sage-200 flex items-center justify-between gap-3">
+                        <span id="selectedDeleteCount" class="text-xs text-slate-600 font-medium">0 Gärten ausgewählt</span>
+                        <button type="button" onclick="deleteSelectedGardens()" class="bg-red-600 hover:bg-red-700 text-white font-semibold px-4 py-2 rounded-xl text-xs transition flex items-center gap-1.5 shadow-sm">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            Ausgewählte löschen
+                        </button>
                     </div>
                 </div>
             </div>
@@ -938,7 +946,7 @@
                 db = getFirestore(app);
                 auth = getAuth(app);
 
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                if (isHostedEnv && typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
                     const cred = await signInWithCustomToken(auth, __initial_auth_token);
                     currentUser = cred.user;
                 } else {
@@ -958,6 +966,306 @@
         const gardensCol = () => collection(db, 'artifacts', appId, 'public', 'data', 'gardens');
         const tasksCol = () => collection(db, 'artifacts', appId, 'public', 'data', 'tasks');
         const settingsDocRef = () => doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'billing');
+
+        // Echtzeit-Listener starten
+        function startListeners() {
+            let initialized = false;
+
+            onSnapshot(settingsDocRef(), (snap) => {
+                if (snap.exists()) {
+                    settings = { ...settings, ...snap.data() };
+                }
+                if (currentSessionRole === 'admin') {
+                    renderAdminOverview();
+                    fillBillingForm();
+                } else if (currentSessionRole === 'garden') {
+                    renderUserView();
+                }
+            }, (err) => console.error("Settings Listener Fehler:", err));
+
+            onSnapshot(gardensCol(), (snap) => {
+                gardens = snap.docs
+                    .map(d => ({ id: d.id, ...d.data() }))
+                    .sort((a, b) => (parseInt(a.gartenNr, 10) || 0) - (parseInt(b.gartenNr, 10) || 0));
+
+                renderLoginGardenSelect();
+
+                if (currentSessionRole === 'admin') {
+                    renderAdminOverview();
+                    renderAdminManage();
+                } else if (currentSessionRole === 'garden') {
+                    renderUserView();
+                }
+
+                if (!initialized) {
+                    initialized = true;
+                    document.getElementById('loadingOverlay').classList.add('hidden');
+                    lucide.createIcons();
+                }
+            }, (err) => {
+                console.error("Gardens Listener Fehler:", err);
+                document.getElementById('loadingOverlay').classList.add('hidden');
+                showToast("Fehler beim Laden der Gärten.", true);
+            });
+
+            onSnapshot(tasksCol(), (snap) => {
+                tasks = snap.docs
+                    .map(d => ({ id: d.id, ...d.data() }))
+                    .sort((a, b) => (a.frist || '').localeCompare(b.frist || ''));
+
+                if (currentSessionRole === 'admin') {
+                    renderAdminOverview();
+                    renderAdminTasks();
+                } else if (currentSessionRole === 'garden') {
+                    renderUserView();
+                }
+            }, (err) => console.error("Tasks Listener Fehler:", err));
+        }
+
+        function renderLoginGardenSelect() {
+            const sel = document.getElementById('loginGardenSelect');
+            if (!sel) return;
+            const prev = sel.value;
+            sel.innerHTML = '<option value="">-- Bitte wählen --</option>' +
+                gardens.map(g => `<option value="${g.id}">Garten ${g.gartenNr} – ${g.name}</option>`).join('');
+            if (prev && gardens.some(g => g.id === prev)) sel.value = prev;
+        }
+
+        // Login-Steuerung
+        window.switchLoginTab = function(tab) {
+            const isGarden = tab === 'garden';
+            document.getElementById('loginGardenForm').classList.toggle('hidden', !isGarden);
+            document.getElementById('loginAdminForm').classList.toggle('hidden', isGarden);
+            document.getElementById('btnLoginTabGarden').className = isGarden
+                ? 'py-2.5 rounded-xl text-sm font-semibold bg-white text-sage-900 shadow-sm transition flex items-center justify-center gap-1.5'
+                : 'py-2.5 rounded-xl text-sm font-semibold text-sage-600 hover:text-sage-900 transition flex items-center justify-center gap-1.5';
+            document.getElementById('btnLoginTabAdmin').className = !isGarden
+                ? 'py-2.5 rounded-xl text-sm font-semibold bg-white text-sage-900 shadow-sm transition flex items-center justify-center gap-1.5'
+                : 'py-2.5 rounded-xl text-sm font-semibold text-sage-600 hover:text-sage-900 transition flex items-center justify-center gap-1.5';
+        };
+
+        window.handleGardenLogin = function(e) {
+            e.preventDefault();
+            const gId = document.getElementById('loginGardenSelect').value;
+            const pin = document.getElementById('loginGardenPin').value.trim();
+            const g = gardens.find(x => x.id === gId);
+            if (!g) return showToast("Bitte einen Garten auswählen.", true);
+            if (String(g.pin || '') !== pin) return showToast("Falsche PIN!", true);
+
+            currentSessionRole = 'garden';
+            selectedGardenId = g.id;
+            document.getElementById('loginView').classList.add('hidden');
+            document.getElementById('adminView').classList.add('hidden');
+            document.getElementById('userView').classList.remove('hidden');
+            document.getElementById('headerSessionControls').classList.remove('hidden');
+            document.getElementById('headerUserBadge').textContent = `Garten ${g.gartenNr} – ${g.name}`;
+            renderUserView();
+        };
+
+        window.handleAdminLogin = function(e) {
+            e.preventDefault();
+            const pw = document.getElementById('loginAdminPassword').value;
+            if (pw !== (settings.adminPasswort || 'admin123')) {
+                return showToast("Falsches Admin-Passwort!", true);
+            }
+            currentSessionRole = 'admin';
+            document.getElementById('loginView').classList.add('hidden');
+            document.getElementById('userView').classList.add('hidden');
+            document.getElementById('adminView').classList.remove('hidden');
+            document.getElementById('headerSessionControls').classList.remove('hidden');
+            document.getElementById('headerUserBadge').textContent = 'Admin-Modus';
+            renderAdminOverview();
+            renderAdminManage();
+            renderAdminTasks();
+            fillBillingForm();
+            lucide.createIcons();
+        };
+
+        window.logout = function() {
+            currentSessionRole = null;
+            selectedGardenId = '';
+            document.getElementById('loginGardenPin').value = '';
+            document.getElementById('loginAdminPassword').value = '';
+            document.getElementById('userView').classList.add('hidden');
+            document.getElementById('adminView').classList.add('hidden');
+            document.getElementById('headerSessionControls').classList.add('hidden');
+            document.getElementById('loginView').classList.remove('hidden');
+        };
+
+        // Abrechnung pro Garten berechnen
+        function calcGardenBill(g) {
+            const waterUsers = Math.max(1, gardens.filter(x => x.hatWasser).length);
+            const powerUsers = Math.max(1, gardens.filter(x => x.hatStrom).length);
+
+            const waterSubSum = gardens.reduce((sum, x) => {
+                if (!x.hatWasser || x.zaehlerNeuWasser === null || x.zaehlerNeuWasser === undefined) return sum;
+                return sum + Math.max(0, Number(x.zaehlerNeuWasser) - Number(x.zaehlerAltWasser || 0));
+            }, 0);
+            const powerSubSum = gardens.reduce((sum, x) => {
+                if (!x.hatStrom || x.zaehlerNeuStrom === null || x.zaehlerNeuStrom === undefined) return sum;
+                return sum + Math.max(0, Number(x.zaehlerNeuStrom) - Number(x.zaehlerAltStrom || 0));
+            }, 0);
+
+            const waterDiff = g.hatWasser && g.zaehlerNeuWasser !== null && g.zaehlerNeuWasser !== undefined
+                ? Math.max(0, Number(g.zaehlerNeuWasser) - Number(g.zaehlerAltWasser || 0))
+                : 0;
+            const powerDiff = g.hatStrom && g.zaehlerNeuStrom !== null && g.zaehlerNeuStrom !== undefined
+                ? Math.max(0, Number(g.zaehlerNeuStrom) - Number(g.zaehlerAltStrom || 0))
+                : 0;
+
+            const waterCost = g.hatWasser ? waterDiff * Number(settings.wasserPreisProM3 || 0) : 0;
+            const powerCost = g.hatStrom ? powerDiff * Number(settings.stromPreisProKwh || 0) : 0;
+            const waterBase = g.hatWasser ? Number(settings.wasserGrundgebuehr || 0) / waterUsers : 0;
+            const powerBase = g.hatStrom ? Number(settings.stromGrundgebuehr || 0) / powerUsers : 0;
+
+            const totalWaterLossM3 = settings.umlageVerlustAktiv ? Math.max(0, Number(settings.wasserHauptVerbrauch || 0) - waterSubSum) : 0;
+            const totalPowerLossKwh = settings.umlageVerlustAktiv ? Math.max(0, Number(settings.stromHauptVerbrauch || 0) - powerSubSum) : 0;
+            const waterLossM3 = g.hatWasser ? totalWaterLossM3 / waterUsers : 0;
+            const powerLossKwh = g.hatStrom ? totalPowerLossKwh / powerUsers : 0;
+            const waterLossCost = waterLossM3 * Number(settings.wasserPreisProM3 || 0);
+            const powerLossCost = powerLossKwh * Number(settings.stromPreisProKwh || 0);
+
+            const total = waterCost + waterBase + waterLossCost + powerCost + powerBase + powerLossCost;
+            return { waterDiff, waterCost, waterBase, waterLossM3, waterLossCost, powerDiff, powerCost, powerBase, powerLossKwh, powerLossCost, total };
+        }
+
+        function renderAdminOverview() {
+            const tbody = document.getElementById('adminOverviewTableBody');
+            if (!tbody) return;
+            const waterUsers = gardens.filter(g => g.hatWasser).length;
+            const powerUsers = gardens.filter(g => g.hatStrom).length;
+            const confirmed = gardens.filter(g => g.zahlungStatus === 'bestaetigt').length;
+            const reported = gardens.filter(g => g.zahlungStatus === 'gemeldet').length;
+            const metersDone = gardens.filter(g => g.zaehlerNeuWasser !== null && g.zaehlerNeuWasser !== undefined).length;
+            const totalSum = gardens.reduce((s, g) => s + calcGardenBill(g).total, 0);
+
+            document.getElementById('kpiTotalGardens').textContent = gardens.length;
+            document.getElementById('kpiWaterCount').textContent = waterUsers;
+            document.getElementById('kpiPowerCount').textContent = powerUsers;
+            document.getElementById('kpiPaidConfirmed').textContent = confirmed;
+            document.getElementById('kpiPaidReported').textContent = reported;
+            document.getElementById('kpiTotalSum').textContent = fmtEur(totalSum);
+            document.getElementById('kpiPeriod').textContent = settings.periode || '2026';
+            document.getElementById('kpiMetersDone').textContent = metersDone;
+
+            tbody.innerHTML = gardens.map(g => {
+                const b = calcGardenBill(g);
+                const statusBadge = g.zahlungStatus === 'bestaetigt'
+                    ? '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">🟢 Bestätigt</span>'
+                    : g.zahlungStatus === 'gemeldet'
+                        ? '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">🟡 Gemeldet</span>'
+                        : '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-800">🔴 Offen</span>';
+                return `
+                    <tr class="hover:bg-sage-50/70">
+                        <td class="px-4 py-3 font-medium text-sage-900">Garten ${g.gartenNr} – ${g.name}<div class="text-xs text-slate-400 font-mono">PIN: ${g.pin || '-'}</div></td>
+                        <td class="px-4 py-3 text-xs text-slate-600">${g.telefon || '-'}<br>${g.anschrift || ''}</td>
+                        <td class="px-4 py-3 text-xs">${g.hatWasser ? (g.zaehlerNeuWasser !== null ? `${g.zaehlerNeuWasser} m³ (${fmtNum(b.waterDiff, 2)} m³)` : 'offen') : '-'}</td>
+                        <td class="px-4 py-3 text-xs">${g.hatStrom ? (g.zaehlerNeuStrom !== null ? `${g.zaehlerNeuStrom} kWh (${fmtNum(b.powerDiff, 1)} kWh)` : 'offen') : '-'}</td>
+                        <td class="px-4 py-3 text-xs">${tasks.filter(t => t.bestaetigungen && t.bestaetigungen[g.id]).length} / ${tasks.length}</td>
+                        <td class="px-4 py-3 text-right font-semibold text-sage-900">${fmtEur(b.total)}</td>
+                        <td class="px-4 py-3">${statusBadge}</td>
+                        <td class="px-4 py-3 text-right whitespace-nowrap">
+                            <button onclick="openEditGardenModal('${g.id}')" class="px-2.5 py-1.5 rounded-lg bg-sage-100 hover:bg-sage-200 text-sage-800 text-xs font-semibold">Bearbeiten</button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function renderAdminManage() {
+            const tbody = document.getElementById('adminManageTableBody');
+            if (!tbody) return;
+            tbody.innerHTML = gardens.map(g => `
+                <tr class="hover:bg-sage-50/70">
+                    <td class="px-4 py-3 font-semibold">${g.gartenNr}</td>
+                    <td class="px-4 py-3">${g.name}</td>
+                    <td class="px-4 py-3 font-mono text-xs">${g.pin || '-'}</td>
+                    <td class="px-4 py-3 text-xs">${g.hatWasser ? 'Wasser' : ''}${g.hatWasser && g.hatStrom ? ' + ' : ''}${g.hatStrom ? 'Strom' : ''}</td>
+                    <td class="px-4 py-3 text-xs">W: ${g.zaehlerAltWasser ?? 0} m³${g.hatStrom ? ` · S: ${g.zaehlerAltStrom ?? 0} kWh` : ''}</td>
+                    <td class="px-4 py-3 text-right">
+                        <button onclick="openEditGardenModal('${g.id}')" class="px-2.5 py-1 rounded-lg bg-sage-100 hover:bg-sage-200 text-sage-800 text-xs font-semibold">Bearbeiten</button>
+                    </td>
+                    <td class="px-4 py-3 text-center">
+                        <input type="checkbox" value="${g.id}" onchange="updateSelectedDeleteCount()" class="delete-garden-cb w-4 h-4 text-red-600 rounded cursor-pointer">
+                    </td>
+                </tr>
+            `).join('');
+            updateSelectedDeleteCount();
+        }
+
+        function renderAdminTasks() {
+            const list = document.getElementById('adminTasksList');
+            if (!list) return;
+            list.innerHTML = tasks.length === 0
+                ? '<div class="col-span-full bg-white p-6 rounded-2xl border border-sage-200 text-center text-sm text-slate-500">Noch keine Aufgaben angelegt.</div>'
+                : tasks.map(t => `
+                    <div class="bg-white p-4 rounded-2xl border border-sage-200 shadow-sm space-y-2">
+                        <div class="flex items-start justify-between gap-2">
+                            <h3 class="font-bold text-sage-900">${t.titel}</h3>
+                            <span class="text-xs font-semibold px-2 py-0.5 rounded bg-sage-100 text-sage-700">${t.frist || 'ohne Frist'}</span>
+                        </div>
+                        <p class="text-xs text-slate-600">${t.beschreibung || ''}</p>
+                        <div class="flex items-center justify-between pt-2 border-t border-sage-100 text-xs">
+                            <span class="text-slate-500">Bestätigt: <strong>${Object.keys(t.bestaetigungen || {}).length} / ${gardens.length}</strong></span>
+                            <button onclick="deleteTask('${t.id}')" class="text-red-600 hover:underline font-medium">Löschen</button>
+                        </div>
+                    </div>
+                `).join('');
+        }
+
+        function fillBillingForm() {
+            const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+            setVal('setPeriode', settings.periode || '2026');
+            setVal('setWaterMain', settings.wasserHauptVerbrauch ?? 0);
+            setVal('setWaterTotalCost', settings.wasserGesamtKosten ?? 0);
+            setVal('setWaterBase', settings.wasserGrundgebuehr ?? 0);
+            setVal('setWaterPrice', settings.wasserPreisProM3 ?? 0);
+            setVal('setPowerMain', settings.stromHauptVerbrauch ?? 0);
+            setVal('setPowerTotalCost', settings.stromGesamtKosten ?? 0);
+            setVal('setPowerBase', settings.stromGrundgebuehr ?? 0);
+            setVal('setPowerPrice', settings.stromPreisProKwh ?? 0);
+            setVal('setVerwalterName', settings.verwalterName || '');
+            setVal('setVerwalterAdresse', settings.verwalterAdresse || '');
+            setVal('setVerwalterIban', settings.verwalterIban || '');
+            setVal('setVerwalterPaypal', settings.verwalterPaypal || '');
+            setVal('setZahlungsziel', settings.zahlungsziel || '');
+            const c1 = document.getElementById('setUmlageVerlust');
+            if (c1) c1.checked = !!settings.umlageVerlustAktiv;
+            const c2 = document.getElementById('setAbrechnungFreigegeben');
+            if (c2) c2.checked = !!settings.abrechnungFreigegeben;
+        }
+
+        function renderUserView() {
+            const g = gardens.find(x => x.id === selectedGardenId);
+            if (!g) return;
+            const b = calcGardenBill(g);
+            document.getElementById('userBannerNr').textContent = g.gartenNr;
+            document.getElementById('userBannerName').textContent = g.name;
+            document.getElementById('userBillPeriod').textContent = settings.periode || '2026';
+            document.getElementById('billWaterM3').textContent = fmtNum(b.waterDiff, 2);
+            document.getElementById('billWaterPrice').textContent = fmtNum(settings.wasserPreisProM3, 2);
+            document.getElementById('billWaterCost').textContent = fmtEur(b.waterCost);
+            document.getElementById('billWaterBase').textContent = fmtEur(b.waterBase);
+            document.getElementById('billTotal').textContent = fmtEur(b.total);
+            document.getElementById('inputContactName').value = g.name || '';
+            document.getElementById('inputContactAddress').value = g.anschrift || '';
+            document.getElementById('inputContactPhone').value = g.telefon || '';
+            if (g.hatStrom) {
+                document.getElementById('userPowerCard').classList.remove('hidden');
+                document.getElementById('billPowerRow').classList.remove('hidden');
+                document.getElementById('userPowerOld').textContent = g.zaehlerAltStrom ?? 0;
+                document.getElementById('billPowerKwh').textContent = fmtNum(b.powerDiff, 1);
+                document.getElementById('billPowerPrice').textContent = fmtNum(settings.stromPreisProKwh, 2);
+                document.getElementById('billPowerCost').textContent = fmtEur(b.powerCost);
+                document.getElementById('billPowerBase').textContent = fmtEur(b.powerBase);
+            } else {
+                document.getElementById('userPowerCard').classList.add('hidden');
+                document.getElementById('billPowerRow').classList.add('hidden');
+            }
+            const released = !!settings.abrechnungFreigegeben;
+            document.getElementById('userPdfReleasedBox').classList.toggle('hidden', !released);
+            document.getElementById('userPdfLockedBox').classList.toggle('hidden', released);
+        }
 
         // Beispieldaten anlegen, falls leer
         async function seedInitialDataIfNeeded() {
@@ -989,945 +1297,41 @@
                         anschrift: `Gartenweg ${i + 1}, 04509 Delitzsch`,
                         telefon: `017${i % 9} 48291${10 + i}`,
                         zaehlerAltWasser: wAlt,
-                        zaehlerNeuWasser: i < 4 ? wAlt + 18 + i * 3 : null,
+                        zaehlerNeuWasser: null,
                         fotoWasserUrl: '',
                         zaehlerAltStrom: sAlt,
-                        zaehlerNeuStrom: hasPower && i < 3 ? sAlt + 120 + i * 25 : null,
+                        zaehlerNeuStrom: null,
                         fotoStromUrl: '',
-                        zahlungStatus: i === 0 ? 'bestaetigt' : (i === 1 ? 'gemeldet' : 'offen'),
-                        zahlungMethode: i === 0 ? 'Überweisung' : (i === 1 ? 'PayPal' : ''),
-                        zahlungNotiz: i === 1 ? 'Am Sonntag überwiesen' : '',
-                        zahlungDatum: i < 2 ? new Date().toLocaleDateString('de-DE') : ''
+                        zahlungStatus: 'offen',
+                        zahlungMethode: '',
+                        zahlungNotiz: '',
+                        zahlungDatum: ''
                     });
                 }
-
-                // 2 Muster-Termine
-                await setDoc(doc(tasksCol(), 'task_1'), {
-                    titel: 'Wasserhahn abdrehen & entleeren',
-                    beschreibung: 'Bitte vor dem ersten Nachtfrost die Hauptleitung schließen und die Außenhähne komplett entleeren.',
-                    frist: '2026-10-15',
-                    bestaetigungen: { garden_1: '12.10.2026, 14:20 Uhr' }
-                });
-                await setDoc(doc(tasksCol(), 'task_2'), {
-                    titel: 'Ablesung Herbst 2026',
-                    beschreibung: 'Bitte alle aktuellen Wasser- und Stromzählerstände inklusive Foto in der App eintragen.',
-                    frist: '2026-10-31',
-                    bestaetigungen: {}
-                });
             }
         }
 
-        let initialSeedChecked = false;
-        function startListeners() {
-            // Einstellungen
-            onSnapshot(settingsDocRef(), (snap) => {
-                if (snap.exists()) {
-                    settings = { ...settings, ...snap.data() };
-                    populateBillingInputs();
-                }
-                renderAll();
-            }, (err) => console.error("Settings listener error:", err));
-
-            // Gärten
-            onSnapshot(gardensCol(), (snap) => {
-                gardens = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-                gardens.sort((a, b) => Number(a.gartenNr) - Number(b.gartenNr));
-                if (!initialSeedChecked) {
-                    initialSeedChecked = true;
-                    if (gardens.length === 0) {
-                        seedInitialDataIfNeeded();
-                    }
-                }
-                populateGardenSelect();
-                renderAll();
-                document.getElementById('loadingOverlay').classList.add('hidden');
-            }, (err) => console.error("Gardens listener error:", err));
-
-            // Termine / Aufgaben
-            onSnapshot(tasksCol(), (snap) => {
-                tasks = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-                tasks.sort((a, b) => (a.frist || '').localeCompare(b.frist || ''));
-                renderAll();
-            }, (err) => console.error("Tasks listener error:", err));
-        }
-
-        // Berechnung für einen Garten (inkl. optionaler Verlust-/Differenz-Umlage)
-        function calcGardenBill(g) {
-            const waterUsersCount = gardens.filter(x => x.hatWasser).length || 1;
-            const powerUsersCount = gardens.filter(x => x.hatStrom).length || 1;
-
-            const waterSubSum = gardens.reduce((sum, x) => sum + (x.hatWasser && x.zaehlerNeuWasser !== null && x.zaehlerNeuWasser !== '' ? Math.max(0, Number(x.zaehlerNeuWasser) - Number(x.zaehlerAltWasser || 0)) : 0), 0);
-            const powerSubSum = gardens.reduce((sum, x) => sum + (x.hatStrom && x.zaehlerNeuStrom !== null && x.zaehlerNeuStrom !== '' ? Math.max(0, Number(x.zaehlerNeuStrom) - Number(x.zaehlerAltStrom || 0)) : 0), 0);
-
-            const waterTotalLossM3 = Math.max(0, Number(settings.wasserHauptVerbrauch || 0) - waterSubSum);
-            const powerTotalLossKwh = Math.max(0, Number(settings.stromHauptVerbrauch || 0) - powerSubSum);
-
-            const waterLossM3 = g.hatWasser && settings.umlageVerlustAktiv ? (waterTotalLossM3 / waterUsersCount) : 0;
-            const powerLossKwh = g.hatStrom && settings.umlageVerlustAktiv ? (powerTotalLossKwh / powerUsersCount) : 0;
-
-            const waterDiff = g.hatWasser && g.zaehlerNeuWasser !== null && g.zaehlerNeuWasser !== ''
-                ? Math.max(0, Number(g.zaehlerNeuWasser) - Number(g.zaehlerAltWasser || 0))
-                : 0;
-            const powerDiff = g.hatStrom && g.zaehlerNeuStrom !== null && g.zaehlerNeuStrom !== ''
-                ? Math.max(0, Number(g.zaehlerNeuStrom) - Number(g.zaehlerAltStrom || 0))
-                : 0;
-
-            const waterCost = waterDiff * Number(settings.wasserPreisProM3 || 0);
-            const waterBase = g.hatWasser ? (Number(settings.wasserGrundgebuehr || 0) / waterUsersCount) : 0;
-            const waterLossCost = waterLossM3 * Number(settings.wasserPreisProM3 || 0);
-
-            const powerCost = powerDiff * Number(settings.stromPreisProKwh || 0);
-            const powerBase = g.hatStrom ? (Number(settings.stromGrundgebuehr || 0) / powerUsersCount) : 0;
-            const powerLossCost = powerLossKwh * Number(settings.stromPreisProKwh || 0);
-
-            return {
-                waterDiff, waterCost, waterBase, waterLossM3, waterLossCost,
-                powerDiff, powerCost, powerBase, powerLossKwh, powerLossCost,
-                total: waterCost + waterBase + waterLossCost + powerCost + powerBase + powerLossCost
-            };
-        }
-
-        // ===================================================================
-        // RENDER FUNKTIONEN
-        // ===================================================================
-        function renderAll() {
-            if (currentSessionRole === 'garden') {
-                renderUserView();
-            } else if (currentSessionRole === 'admin') {
-                renderAdminOverview();
-                updateBillingCalcPreview();
-                renderAdminTasks();
-                renderAdminManage();
-            }
-            lucide.createIcons();
-        }
-
-        function populateGardenSelect() {
-            const sel = document.getElementById('loginGardenSelect');
-            if (!sel) return;
-            const prev = sel.value;
-            sel.innerHTML = '<option value="">-- Bitte wählen --</option>';
-            gardens.forEach(g => {
-                const opt = document.createElement('option');
-                opt.value = g.id;
-                opt.textContent = `Garten ${g.gartenNr} – ${g.name}`;
-                sel.appendChild(opt);
-            });
-            if (prev && gardens.some(g => g.id === prev)) {
-                sel.value = prev;
-            }
-        }
-
-        // Login-Tabs umschalten
-        window.switchLoginTab = function(tab) {
-            const isGarden = tab === 'garden';
-            document.getElementById('loginGardenForm').classList.toggle('hidden', !isGarden);
-            document.getElementById('loginAdminForm').classList.toggle('hidden', isGarden);
-            document.getElementById('btnLoginTabGarden').className = isGarden
-                ? 'py-2.5 rounded-xl text-sm font-semibold bg-white text-sage-900 shadow-sm transition flex items-center justify-center gap-1.5'
-                : 'py-2.5 rounded-xl text-sm font-semibold text-sage-600 hover:text-sage-900 transition flex items-center justify-center gap-1.5';
-            document.getElementById('btnLoginTabAdmin').className = !isGarden
-                ? 'py-2.5 rounded-xl text-sm font-semibold bg-white text-sage-900 shadow-sm transition flex items-center justify-center gap-1.5'
-                : 'py-2.5 rounded-xl text-sm font-semibold text-sage-600 hover:text-sage-900 transition flex items-center justify-center gap-1.5';
-        };
-
-        // Garten-Login prüfen
-        window.handleGardenLogin = function(e) {
-            e.preventDefault();
-            const gId = document.getElementById('loginGardenSelect').value;
-            const pin = document.getElementById('loginGardenPin').value.trim();
-            const g = gardens.find(x => x.id === gId);
-            if (!g) return showToast("Bitte einen Garten auswählen.", true);
-            const expectedPin = String(g.pin || '1000');
-            if (pin !== expectedPin) {
-                return showToast("Falsche PIN! Bitte erneut versuchen.", true);
-            }
-            selectedGardenId = g.id;
-            currentSessionRole = 'garden';
-            document.getElementById('loginGardenPin').value = '';
-            applySessionUI();
-            showToast(`Willkommen, ${g.name}!`);
-        };
-
-        // Admin-Login prüfen
-        window.handleAdminLogin = function(e) {
-            e.preventDefault();
-            const pw = document.getElementById('loginAdminPassword').value;
-            const expectedPw = settings.adminPasswort || 'admin123';
-            if (pw !== expectedPw) {
-                return showToast("Falsches Admin-Passwort!", true);
-            }
-            currentSessionRole = 'admin';
-            document.getElementById('loginAdminPassword').value = '';
-            applySessionUI();
-            showToast("Als Admin angemeldet.");
-        };
-
-        // Abmelden
-        window.logout = function() {
-            currentSessionRole = null;
-            selectedGardenId = '';
-            applySessionUI();
-            showToast("Erfolgreich abgemeldet.");
-        };
-
-        function applySessionUI() {
-            const loginView = document.getElementById('loginView');
-            const userView = document.getElementById('userView');
-            const adminView = document.getElementById('adminView');
-            const sessionCtrl = document.getElementById('headerSessionControls');
-            const badge = document.getElementById('headerUserBadge');
-
-            if (currentSessionRole === 'garden') {
-                loginView.classList.add('hidden');
-                userView.classList.remove('hidden');
-                adminView.classList.add('hidden');
-                sessionCtrl.classList.remove('hidden');
-                const g = gardens.find(x => x.id === selectedGardenId);
-                badge.textContent = g ? `Garten ${g.gartenNr} – ${g.name}` : 'Mein Garten';
-                renderUserView();
-            } else if (currentSessionRole === 'admin') {
-                loginView.classList.add('hidden');
-                userView.classList.add('hidden');
-                adminView.classList.remove('hidden');
-                sessionCtrl.classList.remove('hidden');
-                badge.textContent = 'Admin-Verwalter';
-                renderAll();
-            } else {
-                loginView.classList.remove('hidden');
-                userView.classList.add('hidden');
-                adminView.classList.add('hidden');
-                sessionCtrl.classList.add('hidden');
-            }
-            lucide.createIcons();
-        }
-
-        function renderUserView() {
-            const g = gardens.find(x => x.id === selectedGardenId);
-            if (!g) return;
-
-            document.getElementById('userBannerNr').textContent = g.gartenNr;
-            document.getElementById('userBannerName').textContent = `Garten ${g.gartenNr} – ${g.name}`;
-
-            // Termine
-            const tList = document.getElementById('userTasksList');
-            if (tasks.length === 0) {
-                tList.innerHTML = '<p class="text-sm text-slate-500">Aktuell stehen keine Aufgaben an.</p>';
-            } else {
-                tList.innerHTML = tasks.map(t => {
-                    const doneTs = t.bestaetigungen && t.bestaetigungen[g.id];
-                    return `
-                        <div class="p-3.5 rounded-xl border ${doneTs ? 'bg-emerald-50/60 border-emerald-200' : 'bg-sage-50/70 border-sage-200'} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                            <div>
-                                <div class="flex items-center gap-2">
-                                    <h3 class="font-semibold text-sm text-slate-900">${t.titel}</h3>
-                                    ${t.frist ? `<span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600">Frist: ${t.frist}</span>` : ''}
-                                </div>
-                                <p class="text-xs text-slate-600 mt-1">${t.beschreibung || ''}</p>
-                                ${doneTs ? `<p class="text-xs font-medium text-emerald-700 mt-1.5 flex items-center gap-1"><i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> Bestätigt am ${doneTs}</p>` : ''}
-                            </div>
-                            ${doneTs
-                                ? `<span class="shrink-0 inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-100 px-3 py-1.5 rounded-lg">Erledigt</span>`
-                                : `<button onclick="confirmTask('${t.id}')" class="shrink-0 bg-sage-600 hover:bg-sage-700 text-white text-xs font-semibold px-4 py-2 rounded-xl shadow-sm transition">Erledigt / Bestätigen</button>`
-                            }
-                        </div>
-                    `;
-                }).join('');
-            }
-
-            // Zählerstände
-            document.getElementById('userWaterCard').classList.toggle('hidden', !g.hatWasser);
-            document.getElementById('userWaterOld').textContent = g.zaehlerAltWasser ?? 0;
-            document.getElementById('inputWaterNew').value = g.zaehlerNeuWasser ?? '';
-
-            if (g.fotoWasserUrl) {
-                document.getElementById('waterPhotoPreview').src = g.fotoWasserUrl;
-                document.getElementById('waterPhotoPreviewContainer').classList.remove('hidden');
-                document.getElementById('waterPhotoPreviewContainer').classList.add('flex');
-            } else {
-                document.getElementById('waterPhotoPreviewContainer').classList.add('hidden');
-                document.getElementById('waterPhotoPreviewContainer').classList.remove('flex');
-            }
-
-            document.getElementById('userPowerCard').classList.toggle('hidden', !g.hatStrom);
-            document.getElementById('userPowerOld').textContent = g.zaehlerAltStrom ?? 0;
-            document.getElementById('inputPowerNew').value = g.zaehlerNeuStrom ?? '';
-
-            if (g.fotoStromUrl) {
-                document.getElementById('powerPhotoPreview').src = g.fotoStromUrl;
-                document.getElementById('powerPhotoPreviewContainer').classList.remove('hidden');
-                document.getElementById('powerPhotoPreviewContainer').classList.add('flex');
-            } else {
-                document.getElementById('powerPhotoPreviewContainer').classList.add('hidden');
-                document.getElementById('powerPhotoPreviewContainer').classList.remove('flex');
-            }
-
-            updateLiveConsumption();
-
-            // Abrechnung
-            const bill = calcGardenBill(g);
-            document.getElementById('userBillPeriod').textContent = settings.periode;
-            document.getElementById('billWaterRow').classList.toggle('hidden', !g.hatWasser);
-            document.getElementById('billWaterM3').textContent = fmtNum(bill.waterDiff);
-            document.getElementById('billWaterPrice').textContent = fmtNum(settings.wasserPreisProM3);
-            document.getElementById('billWaterCost').textContent = fmtEur(bill.waterCost);
-            document.getElementById('billWaterBase').textContent = fmtEur(bill.waterBase);
-            document.getElementById('billWaterLossRow').classList.toggle('hidden', !(g.hatWasser && settings.umlageVerlustAktiv && bill.waterLossM3 > 0));
-            document.getElementById('billWaterLossM3').textContent = fmtNum(bill.waterLossM3);
-            document.getElementById('billWaterLossCost').textContent = fmtEur(bill.waterLossCost);
-
-            document.getElementById('billPowerRow').classList.toggle('hidden', !g.hatStrom);
-            document.getElementById('billPowerKwh').textContent = fmtNum(bill.powerDiff, 1);
-            document.getElementById('billPowerPrice').textContent = fmtNum(settings.stromPreisProKwh);
-            document.getElementById('billPowerCost').textContent = fmtEur(bill.powerCost);
-            document.getElementById('billPowerBase').textContent = fmtEur(bill.powerBase);
-            document.getElementById('billPowerLossRow').classList.toggle('hidden', !(g.hatStrom && settings.umlageVerlustAktiv && bill.powerLossKwh > 0));
-            document.getElementById('billPowerLossKwh').textContent = fmtNum(bill.powerLossKwh, 1);
-            document.getElementById('billPowerLossCost').textContent = fmtEur(bill.powerLossCost);
-            document.getElementById('billTotal').textContent = fmtEur(bill.total);
-
-            // PDF-Freigabe anzeigen
-            const isReleased = !!settings.abrechnungFreigegeben;
-            document.getElementById('userPdfReleasedBox').classList.toggle('hidden', !isReleased);
-            document.getElementById('userPdfLockedBox').classList.toggle('hidden', isReleased);
-
-            // Zahlungsstatus anzeigen
-            const badge = document.getElementById('userPaymentBadge');
-            const reportBox = document.getElementById('paymentReportBox');
-            const confBox = document.getElementById('paymentConfirmedInfo');
-
-            if (g.zahlungStatus === 'bestaetigt') {
-                badge.textContent = 'Bezahlt & bestätigt';
-                badge.className = 'text-xs font-semibold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800';
-                reportBox.classList.add('hidden');
-                confBox.classList.remove('hidden');
-                document.getElementById('paymentConfirmedDetails').textContent = `Methode: ${g.zahlungMethode || '-'} · Datum: ${g.zahlungDatum || '-'}`;
-            } else if (g.zahlungStatus === 'gemeldet') {
-                badge.textContent = 'Gemeldet (wartet auf Prüfung)';
-                badge.className = 'text-xs font-semibold px-3 py-1 rounded-full bg-amber-100 text-amber-800';
-                reportBox.classList.remove('hidden');
-                confBox.classList.add('hidden');
-                document.getElementById('inputPayNote').value = g.zahlungNotiz || '';
-            } else {
-                badge.textContent = 'Offen';
-                badge.className = 'text-xs font-semibold px-3 py-1 rounded-full bg-red-100 text-red-800';
-                reportBox.classList.remove('hidden');
-                confBox.classList.add('hidden');
-                document.getElementById('inputPayNote').value = '';
-            }
-
-            // Kontaktdaten
-            document.getElementById('inputContactName').value = g.name || '';
-            document.getElementById('inputContactAddress').value = g.anschrift || '';
-            document.getElementById('inputContactPhone').value = g.telefon || '';
-        }
-
-        window.updateLiveConsumption = function() {
-            const g = gardens.find(x => x.id === selectedGardenId);
-            if (!g) return;
-            const wNew = document.getElementById('inputWaterNew').value;
-            const wDiff = wNew !== '' ? Math.max(0, Number(wNew) - Number(g.zaehlerAltWasser || 0)) : 0;
-            document.getElementById('liveWaterDiff').textContent = fmtNum(wDiff);
-
-            const pNew = document.getElementById('inputPowerNew').value;
-            const pDiff = pNew !== '' ? Math.max(0, Number(pNew) - Number(g.zaehlerAltStrom || 0)) : 0;
-            document.getElementById('livePowerDiff').textContent = fmtNum(pDiff, 1);
-        };
-
-        // ===================================================================
-        // NUTZER-AKTIONEN
-        // ===================================================================
-        window.confirmTask = async function(taskId) {
-            if (!currentUser || !selectedGardenId) return;
-            const t = tasks.find(x => x.id === taskId);
-            if (!t) return;
-            const ts = new Date().toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) + ' Uhr';
-            const updated = { ...(t.bestaetigungen || {}), [selectedGardenId]: ts };
-            try {
-                await updateDoc(doc(tasksCol(), taskId), { bestaetigungen: updated });
-                showToast("Aufgabe bestätigt!");
-            } catch (e) {
-                showToast("Fehler beim Speichern.", true);
-            }
-        };
-
-        window.saveMeterReadings = async function() {
-            if (!currentUser || !selectedGardenId) return;
-            const g = gardens.find(x => x.id === selectedGardenId);
-            const wVal = document.getElementById('inputWaterNew').value;
-            const pVal = document.getElementById('inputPowerNew').value;
-            try {
-                await updateDoc(doc(gardensCol(), selectedGardenId), {
-                    zaehlerNeuWasser: wVal !== '' ? Number(wVal) : null,
-                    zaehlerNeuStrom: g.hatStrom && pVal !== '' ? Number(pVal) : null
-                });
-                showToast("Zählerstände gespeichert!");
-            } catch (e) {
-                showToast("Fehler beim Speichern.", true);
-            }
-        };
-
-        // Bild komprimieren & als Data-URL speichern
-        window.handlePhotoUpload = function(event, type) {
-            const file = event.target.files[0];
-            if (!file || !selectedGardenId) return;
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                const img = new Image();
-                img.onload = async () => {
-                    const canvas = document.createElement('canvas');
-                    const maxDim = 800;
-                    let w = img.width, h = img.height;
-                    if (w > maxDim || h > maxDim) {
-                        if (w > h) { h = (h / w) * maxDim; w = maxDim; }
-                        else { w = (w / h) * maxDim; h = maxDim; }
-                    }
-                    canvas.width = w;
-                    canvas.height = h;
-                    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-                    const dataUrl = canvas.toDataURL('image/jpeg', 0.65);
-
-                    const field = type === 'wasser' ? 'fotoWasserUrl' : 'fotoStromUrl';
-                    try {
-                        await updateDoc(doc(gardensCol(), selectedGardenId), { [field]: dataUrl });
-                        showToast("Foto gespeichert!");
-                    } catch (err) {
-                        showToast("Foto zu groß oder Speicherfehler.", true);
-                    }
-                };
-                img.src = e.target.result;
-            };
-            reader.readAsDataURL(file);
-        };
-
-        window.removePhoto = async function(type) {
-            if (!selectedGardenId) return;
-            const field = type === 'wasser' ? 'fotoWasserUrl' : 'fotoStromUrl';
-            await updateDoc(doc(gardensCol(), selectedGardenId), { [field]: '' });
-            showToast("Foto entfernt.");
-        };
-
-        window.reportPayment = async function() {
-            if (!currentUser || !selectedGardenId) return;
-            const methodEl = document.querySelector('input[name="payMethod"]:checked');
-            const method = methodEl ? methodEl.value : 'Überweisung';
-            const note = document.getElementById('inputPayNote').value.trim();
-            const dateStr = new Date().toLocaleDateString('de-DE');
-            try {
-                await updateDoc(doc(gardensCol(), selectedGardenId), {
-                    zahlungStatus: 'gemeldet',
-                    zahlungMethode: method,
-                    zahlungNotiz: note,
-                    zahlungDatum: dateStr
-                });
-                showToast("Zahlung gemeldet! Danke.");
-            } catch (e) {
-                showToast("Fehler beim Melden.", true);
-            }
-        };
-
-        window.saveContactData = async function() {
-            if (!currentUser || !selectedGardenId) return;
-            try {
-                await updateDoc(doc(gardensCol(), selectedGardenId), {
-                    name: document.getElementById('inputContactName').value.trim(),
-                    anschrift: document.getElementById('inputContactAddress').value.trim(),
-                    telefon: document.getElementById('inputContactPhone').value.trim()
-                });
-                showToast("Kontaktdaten aktualisiert!");
-            } catch (e) {
-                showToast("Fehler beim Speichern.", true);
-            }
-        };
-
-        // ===================================================================
-        // ADMIN-ANSICHT RENDER & AKTIONEN
-        // ===================================================================
-        function renderAdminOverview() {
-            const wCount = gardens.filter(g => g.hatWasser).length;
-            const pCount = gardens.filter(g => g.hatStrom).length;
-            const paidConf = gardens.filter(g => g.zahlungStatus === 'bestaetigt').length;
-            const paidRep = gardens.filter(g => g.zahlungStatus === 'gemeldet').length;
-            const metersDone = gardens.filter(g => g.hatWasser && g.zaehlerNeuWasser !== null && g.zaehlerNeuWasser !== '').length;
-
-            let totalSum = 0;
-            const tbody = document.getElementById('adminOverviewTableBody');
-            tbody.innerHTML = gardens.map(g => {
-                const b = calcGardenBill(g);
-                totalSum += b.total;
-
-                const wStr = g.hatWasser
-                    ? (g.zaehlerNeuWasser !== null && g.zaehlerNeuWasser !== ''
-                        ? `<div class="font-medium text-blue-800">${g.zaehlerNeuWasser} m³</div><div class="text-[11px] text-slate-500">+${fmtNum(b.waterDiff)} m³ ${g.fotoWasserUrl ? `<button onclick="openImageModal('${g.fotoWasserUrl}', 'Wasser – ${g.name}')" class="text-blue-600 underline ml-1">Foto</button>` : ''}</div>`
-                        : `<span class="text-xs text-red-500 font-medium">Fehlt</span>`)
-                    : `<span class="text-xs text-slate-400">–</span>`;
-
-                const pStr = g.hatStrom
-                    ? (g.zaehlerNeuStrom !== null && g.zaehlerNeuStrom !== ''
-                        ? `<div class="font-medium text-amber-800">${g.zaehlerNeuStrom} kWh</div><div class="text-[11px] text-slate-500">+${fmtNum(b.powerDiff, 1)} kWh ${g.fotoStromUrl ? `<button onclick="openImageModal('${g.fotoStromUrl}', 'Strom – ${g.name}')" class="text-amber-600 underline ml-1">Foto</button>` : ''}</div>`
-                        : `<span class="text-xs text-red-500 font-medium">Fehlt</span>`)
-                    : `<span class="text-xs text-slate-400">–</span>`;
-
-                const doneTasks = tasks.filter(t => t.bestaetigungen && t.bestaetigungen[g.id]).length;
-
-                let payHtml = '';
-                if (g.zahlungStatus === 'bestaetigt') {
-                    payHtml = `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">🟢 Bestätigt</span>
-                               <div class="text-[10px] text-slate-500 mt-0.5">${g.zahlungMethode || ''} ${g.zahlungDatum || ''}</div>`;
-                } else if (g.zahlungStatus === 'gemeldet') {
-                    payHtml = `<div class="flex flex-col items-start gap-1">
-                                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">🟡 ${g.zahlungMethode || 'Gemeldet'}</span>
-                                ${g.zahlungNotiz ? `<span class="text-[10px] text-slate-500 max-w-[160px] truncate" title="${g.zahlungNotiz}">"${g.zahlungNotiz}"</span>` : ''}
-                                <button onclick="confirmPaymentAdmin('${g.id}')" class="text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded-lg transition">Bestätigen</button>
-                               </div>`;
-                } else {
-                    payHtml = `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-800">🔴 Offen</span>`;
-                }
-
-                return `
-                    <tr class="hover:bg-sage-50/50 transition">
-                        <td class="px-4 py-3">
-                            <div class="font-semibold text-sage-900">Nr. ${g.gartenNr} – ${g.name}</div>
-                            <div class="text-[11px] font-mono text-slate-500 mt-0.5">PIN: <span class="bg-sage-100 text-sage-800 px-1.5 py-0.5 rounded font-bold">${g.pin || '----'}</span></div>
-                        </td>
-                        <td class="px-4 py-3 text-xs text-slate-600">
-                            <div>${g.telefon || '–'}</div>
-                            <div class="text-[11px] text-slate-400">${g.anschrift || ''}</div>
-                        </td>
-                        <td class="px-4 py-3">${wStr}</td>
-                        <td class="px-4 py-3">${pStr}</td>
-                        <td class="px-4 py-3 text-xs font-medium ${doneTasks === tasks.length && tasks.length > 0 ? 'text-emerald-700' : 'text-slate-600'}">
-                            ${doneTasks} / ${tasks.length}
-                        </td>
-                        <td class="px-4 py-3 text-right font-bold text-sage-900">${fmtEur(b.total)}</td>
-                        <td class="px-4 py-3">${payHtml}</td>
-                        <td class="px-4 py-3 text-right">
-                            <div class="inline-flex items-center gap-1.5">
-                                <button onclick="downloadInvoicePDF('${g.id}')" class="inline-flex items-center gap-1 text-xs font-semibold bg-white hover:bg-sage-100 text-sage-800 border border-sage-300 px-2.5 py-1.5 rounded-lg transition whitespace-nowrap" title="Rechnung als PDF herunterladen">
-                                    <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
-                                    PDF
-                                </button>
-                                <button onclick="openEditGardenModal('${g.id}')" class="inline-flex items-center gap-1 text-xs font-semibold bg-sage-100 hover:bg-sage-200 text-sage-900 px-3 py-1.5 rounded-lg transition whitespace-nowrap">
-                                    <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
-                                    Bearbeiten / Nachtragen
-                                </button>
-                            </div>
-                        </td>
-                    </tr>
-                `;
-            }).join('');
-
-            document.getElementById('kpiTotalGardens').textContent = gardens.length;
-            document.getElementById('kpiWaterCount').textContent = wCount;
-            document.getElementById('kpiPowerCount').textContent = pCount;
-            document.getElementById('kpiPaidConfirmed').textContent = paidConf;
-            document.getElementById('kpiPaidReported').textContent = paidRep;
-            document.getElementById('kpiTotalSum').textContent = fmtEur(totalSum);
-            document.getElementById('kpiPeriod').textContent = settings.periode;
-            document.getElementById('kpiMetersDone').textContent = `${metersDone} / ${wCount}`;
-        }
-
-        window.confirmPaymentAdmin = async function(gardenId) {
-            try {
-                await updateDoc(doc(gardensCol(), gardenId), { zahlungStatus: 'bestaetigt' });
-                showToast("Zahlung bestätigt!");
-            } catch (e) {
-                showToast("Fehler beim Bestätigen.", true);
-            }
-        };
-
-        // Abrechnungs-Tab
-        function populateBillingInputs() {
-            document.getElementById('setPeriode').value = settings.periode || '2026';
-            document.getElementById('setUmlageVerlust').checked = settings.umlageVerlustAktiv !== false;
-            document.getElementById('setAbrechnungFreigegeben').checked = !!settings.abrechnungFreigegeben;
-            document.getElementById('setVerwalterName').value = settings.verwalterName || '';
-            document.getElementById('setVerwalterAdresse').value = settings.verwalterAdresse || '';
-            document.getElementById('setVerwalterIban').value = settings.verwalterIban || '';
-            document.getElementById('setVerwalterPaypal').value = settings.verwalterPaypal || '';
-            document.getElementById('setZahlungsziel').value = settings.zahlungsziel || '';
-
-            document.getElementById('setWaterMain').value = settings.wasserHauptVerbrauch ?? 0;
-            document.getElementById('setWaterTotalCost').value = settings.wasserGesamtKosten ?? 0;
-            document.getElementById('setWaterBase').value = settings.wasserGrundgebuehr ?? 0;
-            document.getElementById('setWaterPrice').value = settings.wasserPreisProM3 ?? 0;
-
-            document.getElementById('setPowerMain').value = settings.stromHauptVerbrauch ?? 0;
-            document.getElementById('setPowerTotalCost').value = settings.stromGesamtKosten ?? 0;
-            document.getElementById('setPowerBase').value = settings.stromGrundgebuehr ?? 0;
-            document.getElementById('setPowerPrice').value = settings.stromPreisProKwh ?? 0;
-        }
-
-        window.updateBillingCalcPreview = function() {
-            const wUsers = gardens.filter(g => g.hatWasser).length || 1;
-            const pUsers = gardens.filter(g => g.hatStrom).length || 1;
-            const umlageAktiv = document.getElementById('setUmlageVerlust').checked;
-            document.getElementById('calcWaterUsers').textContent = wUsers;
-            document.getElementById('calcPowerUsers').textContent = pUsers;
-
-            const wBase = Number(document.getElementById('setWaterBase').value || 0);
-            const wMain = Number(document.getElementById('setWaterMain').value || 0);
-            const wPrice = Number(document.getElementById('setWaterPrice').value || 0);
-            const wSub = gardens.reduce((sum, g) => sum + (g.hatWasser && g.zaehlerNeuWasser !== null ? Math.max(0, Number(g.zaehlerNeuWasser) - Number(g.zaehlerAltWasser || 0)) : 0), 0);
-            const wDiff = Math.max(0, wMain - wSub);
-            const wLossPerUser = umlageAktiv ? (wDiff / wUsers) * wPrice : 0;
-
-            document.getElementById('previewWaterBasePerUser').textContent = fmtEur(wBase / wUsers);
-            document.getElementById('previewWaterSubSum').textContent = `${fmtNum(wSub)} m³`;
-            document.getElementById('previewWaterDiff').textContent = `${fmtNum(wMain - wSub)} m³`;
-            document.getElementById('previewWaterLossPerUser').textContent = `${fmtEur(wLossPerUser)} (${fmtNum(umlageAktiv ? wDiff / wUsers : 0)} m³)`;
-
-            const pBase = Number(document.getElementById('setPowerBase').value || 0);
-            const pMain = Number(document.getElementById('setPowerMain').value || 0);
-            const pPrice = Number(document.getElementById('setPowerPrice').value || 0);
-            const pSub = gardens.reduce((sum, g) => sum + (g.hatStrom && g.zaehlerNeuStrom !== null ? Math.max(0, Number(g.zaehlerNeuStrom) - Number(g.zaehlerAltStrom || 0)) : 0), 0);
-            const pDiff = Math.max(0, pMain - pSub);
-            const pLossPerUser = umlageAktiv ? (pDiff / pUsers) * pPrice : 0;
-
-            document.getElementById('previewPowerBasePerUser').textContent = fmtEur(pBase / pUsers);
-            document.getElementById('previewPowerSubSum').textContent = `${fmtNum(pSub, 1)} kWh`;
-            document.getElementById('previewPowerDiff').textContent = `${fmtNum(pMain - pSub, 1)} kWh`;
-            document.getElementById('previewPowerLossPerUser').textContent = `${fmtEur(pLossPerUser)} (${fmtNum(umlageAktiv ? pDiff / pUsers : 0, 1)} kWh)`;
-        };
-
-        window.autoCalcUnitPrice = function(type) {
-            if (type === 'wasser') {
-                const main = Number(document.getElementById('setWaterMain').value || 0);
-                const total = Number(document.getElementById('setWaterTotalCost').value || 0);
-                const base = Number(document.getElementById('setWaterBase').value || 0);
-                if (main > 0) {
-                    document.getElementById('setWaterPrice').value = ((total - base) / main).toFixed(3);
-                }
-            } else {
-                const main = Number(document.getElementById('setPowerMain').value || 0);
-                const total = Number(document.getElementById('setPowerTotalCost').value || 0);
-                const base = Number(document.getElementById('setPowerBase').value || 0);
-                if (main > 0) {
-                    document.getElementById('setPowerPrice').value = ((total - base) / main).toFixed(3);
-                }
-            }
-        };
-
-        window.saveBillingSettings = async function() {
-            const newSettings = {
-                ...settings,
-                periode: document.getElementById('setPeriode').value.trim() || '2026',
-                umlageVerlustAktiv: document.getElementById('setUmlageVerlust').checked,
-                abrechnungFreigegeben: document.getElementById('setAbrechnungFreigegeben').checked,
-                verwalterName: document.getElementById('setVerwalterName').value.trim(),
-                verwalterAdresse: document.getElementById('setVerwalterAdresse').value.trim(),
-                verwalterIban: document.getElementById('setVerwalterIban').value.trim(),
-                verwalterPaypal: document.getElementById('setVerwalterPaypal').value.trim(),
-                zahlungsziel: document.getElementById('setZahlungsziel').value.trim(),
-                wasserHauptVerbrauch: Number(document.getElementById('setWaterMain').value || 0),
-                wasserGesamtKosten: Number(document.getElementById('setWaterTotalCost').value || 0),
-                wasserGrundgebuehr: Number(document.getElementById('setWaterBase').value || 0),
-                wasserPreisProM3: Number(document.getElementById('setWaterPrice').value || 0),
-                stromHauptVerbrauch: Number(document.getElementById('setPowerMain').value || 0),
-                stromGesamtKosten: Number(document.getElementById('setPowerTotalCost').value || 0),
-                stromGrundgebuehr: Number(document.getElementById('setPowerBase').value || 0),
-                stromPreisProKwh: Number(document.getElementById('setPowerPrice').value || 0)
-            };
-            try {
-                await setDoc(settingsDocRef(), newSettings);
-                showToast("Abrechnungseinstellungen gespeichert!");
-            } catch (e) {
-                showToast("Fehler beim Speichern.", true);
-            }
-        };
-
-        // ===================================================================
-        // PDF-RECHNUNGSERSTELLUNG (jsPDF)
-        // ===================================================================
-        window.downloadInvoicePDF = function(gardenIdParam) {
-            const gId = gardenIdParam || selectedGardenId;
-            const g = gardens.find(x => x.id === gId);
-            if (!g) return showToast("Garten nicht gefunden.", true);
-
-            if (!window.jspdf || !window.jspdf.jsPDF) {
-                return showToast("PDF-Bibliothek konnte nicht geladen werden.", true);
-            }
-
-            const { jsPDF } = window.jspdf;
-            const docPdf = new jsPDF({ unit: 'mm', format: 'a4' });
-            const bill = calcGardenBill(g);
-            const today = new Date().toLocaleDateString('de-DE');
-
-            let y = 20;
-
-            // Absender (Verwalter)
-            docPdf.setFontSize(9);
-            docPdf.setTextColor(100);
-            docPdf.text(`${settings.verwalterName || 'Garten-Verwaltung'} · ${settings.verwalterAdresse || ''}`, 20, y);
-            y += 10;
-
-            // Empfänger
-            docPdf.setFontSize(11);
-            docPdf.setTextColor(30);
-            docPdf.setFont(undefined, 'bold');
-            docPdf.text(g.name || '', 20, y);
-            docPdf.setFont(undefined, 'normal');
-            y += 6;
-            if (g.anschrift) {
-                docPdf.text(g.anschrift, 20, y);
-                y += 6;
-            }
-            docPdf.text(`Garten-Nr.: ${g.gartenNr}`, 20, y);
-
-            // Datum rechts oben
-            docPdf.setFontSize(10);
-            docPdf.text(`Datum: ${today}`, 190, 30, { align: 'right' });
-            docPdf.text(`Abrechnungsjahr: ${settings.periode}`, 190, 36, { align: 'right' });
-
-            y += 18;
-
-            // Titel
-            docPdf.setFontSize(16);
-            docPdf.setFont(undefined, 'bold');
-            docPdf.setTextColor(36, 54, 45);
-            docPdf.text(`Jahresabrechnung Wasser & Strom ${settings.periode}`, 20, y);
-            y += 3;
-            docPdf.setDrawColor(83, 126, 103);
-            docPdf.setLineWidth(0.7);
-            docPdf.line(20, y, 190, y);
-            y += 10;
-
-            // Hilfsfunktion für Abschnitt
-            const drawSection = (title, unit, oldVal, newVal, diff, price, cost, base, lossQty, lossCost) => {
-                docPdf.setFontSize(12);
-                docPdf.setFont(undefined, 'bold');
-                docPdf.setTextColor(30);
-                docPdf.text(title, 20, y);
-                y += 6;
-
-                docPdf.setFontSize(10);
-                docPdf.setFont(undefined, 'normal');
-                docPdf.setTextColor(70);
-                const rows = [
-                    [`Alter Zählerstand`, `${fmtNum(oldVal, unit === 'm³' ? 2 : 1)} ${unit}`],
-                    [`Neuer Zählerstand`, newVal !== null && newVal !== '' ? `${fmtNum(newVal, unit === 'm³' ? 2 : 1)} ${unit}` : 'noch offen'],
-                    [`Verbrauch (Neu - Alt)`, `${fmtNum(diff, unit === 'm³' ? 2 : 1)} ${unit}`],
-                    [`Arbeitspreis (${fmtNum(price, 3)} € / ${unit})`, fmtEur(cost)],
-                    [`Anteilige Grundgebühr`, fmtEur(base)]
-                ];
-                if (settings.umlageVerlustAktiv && lossQty > 0) {
-                    rows.push([`Anteiliger Verlust / Differenz (${fmtNum(lossQty, unit === 'm³' ? 2 : 1)} ${unit})`, fmtEur(lossCost)]);
-                }
-                const subTotal = cost + base + lossCost;
-
-                rows.forEach(([label, val]) => {
-                    docPdf.text(label, 24, y);
-                    docPdf.text(val, 188, y, { align: 'right' });
-                    y += 6;
-                });
-
-                docPdf.setFont(undefined, 'bold');
-                docPdf.setTextColor(30);
-                docPdf.text(`Zwischensumme ${title}`, 24, y);
-                docPdf.text(fmtEur(subTotal), 188, y, { align: 'right' });
-                y += 10;
-            };
-
-            if (g.hatWasser) {
-                drawSection('Wasser', 'm³', g.zaehlerAltWasser || 0, g.zaehlerNeuWasser, bill.waterDiff, settings.wasserPreisProM3, bill.waterCost, bill.waterBase, bill.waterLossM3, bill.waterLossCost);
-            }
-            if (g.hatStrom) {
-                drawSection('Strom', 'kWh', g.zaehlerAltStrom || 0, g.zaehlerNeuStrom, bill.powerDiff, settings.stromPreisProKwh, bill.powerCost, bill.powerBase, bill.powerLossKwh, bill.powerLossCost);
-            }
-
-            // Gesamtbetrag
-            docPdf.setFillColor(244, 247, 245);
-            docPdf.rect(20, y - 2, 170, 12, 'F');
-            docPdf.setFontSize(13);
-            docPdf.setFont(undefined, 'bold');
-            docPdf.setTextColor(36, 54, 45);
-            docPdf.text('Gesamtbetrag', 24, y + 6);
-            docPdf.text(fmtEur(bill.total), 188, y + 6, { align: 'right' });
-            y += 22;
-
-            // Zahlungsinformationen & Status
-            docPdf.setFontSize(11);
-            docPdf.setFont(undefined, 'bold');
-            docPdf.setTextColor(30);
-            docPdf.text('Zahlungsinformationen', 20, y);
-            y += 6;
-
-            docPdf.setFontSize(10);
-            docPdf.setFont(undefined, 'normal');
-            docPdf.setTextColor(60);
-
-            if (g.zahlungStatus === 'bestaetigt') {
-                docPdf.setTextColor(5, 150, 105);
-                docPdf.setFont(undefined, 'bold');
-                docPdf.text(`Status: Bereits bezahlt & bestätigt (${g.zahlungMethode || '-'} am ${g.zahlungDatum || '-'})`, 20, y);
-                docPdf.setFont(undefined, 'normal');
-                docPdf.setTextColor(60);
-                y += 8;
-            } else if (g.zahlungStatus === 'gemeldet') {
-                docPdf.setTextColor(217, 119, 6);
-                docPdf.setFont(undefined, 'bold');
-                docPdf.text(`Status: Zahlung gemeldet (${g.zahlungMethode || '-'}) – wartet auf Prüfung`, 20, y);
-                docPdf.setFont(undefined, 'normal');
-                docPdf.setTextColor(60);
-                y += 8;
-            } else {
-                docPdf.text(`Bitte überweisen Sie den Gesamtbetrag bis spätestens ${settings.zahlungsziel || '14 Tage nach Erhalt'}:`, 20, y);
-                y += 7;
-            }
-
-            if (settings.verwalterIban) {
-                docPdf.text(`Überweisung (IBAN): ${settings.verwalterIban}`, 24, y);
-                y += 6;
-            }
-            if (settings.verwalterPaypal) {
-                docPdf.text(`PayPal: ${settings.verwalterPaypal}`, 24, y);
-                y += 6;
-            }
-            docPdf.text(`Barzahlung: Nach kurzer Absprache direkt beim Verwalter`, 24, y);
-            y += 6;
-            docPdf.text(`Verwendungszweck: Garten ${g.gartenNr} – Abrechnung ${settings.periode}`, 24, y);
-
-            const safeName = (g.name || 'Garten').replace(/[^a-zA-Z0-9äöüÄÖÜß_-]/g, '_');
-            docPdf.save(`Rechnung_Garten_${g.gartenNr}_${safeName}_${settings.periode}.pdf`);
-            showToast("PDF-Rechnung wurde heruntergeladen!");
-        };
-
-        // Admin-Passwort ändern
-        window.changeAdminPassword = async function() {
-            const newPw = document.getElementById('newAdminPassword').value.trim();
-            if (newPw.length < 4) return showToast("Passwort muss mind. 4 Zeichen lang sein.", true);
-            try {
-                await setDoc(settingsDocRef(), { ...settings, adminPasswort: newPw });
-                document.getElementById('newAdminPassword').value = '';
-                showToast("Admin-Passwort wurde geändert!");
-            } catch (e) {
-                showToast("Fehler beim Speichern des Passworts.", true);
-            }
-        };
-
-        // ===================================================================
-        // ADMIN: TERMINE & AUFGABEN
-        // ===================================================================
-        function renderAdminTasks() {
-            const container = document.getElementById('adminTasksList');
-            if (!container) return;
-            if (tasks.length === 0) {
-                container.innerHTML = '<div class="md:col-span-2 bg-white rounded-2xl p-5 border border-sage-200 text-sm text-slate-500">Noch keine Aufgaben angelegt.</div>';
-                return;
-            }
-            const totalGardens = gardens.length || 1;
-            container.innerHTML = tasks.map(t => {
-                const conf = t.bestaetigungen || {};
-                const doneCount = Object.keys(conf).filter(id => gardens.some(g => g.id === id)).length;
-                const pct = Math.round((doneCount / totalGardens) * 100);
-                return `
-                    <div class="bg-white rounded-2xl p-5 border border-sage-200 shadow-sm flex flex-col justify-between gap-4">
-                        <div class="space-y-2">
-                            <div class="flex items-start justify-between gap-2">
-                                <div>
-                                    <h3 class="font-bold text-sage-900">${t.titel}</h3>
-                                    ${t.frist ? `<span class="inline-block mt-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-sage-100 text-sage-800">Frist: ${t.frist}</span>` : ''}
-                                </div>
-                                <button onclick="deleteTask('${t.id}')" class="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition" title="Aufgabe löschen">
-                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
-                                </button>
-                            </div>
-                            <p class="text-xs text-slate-600">${t.beschreibung || ''}</p>
-                        </div>
-                        <div class="space-y-1.5">
-                            <div class="flex justify-between text-xs font-medium">
-                                <span class="text-slate-600">Bestätigt</span>
-                                <span class="text-sage-900">${doneCount} / ${gardens.length} (${pct}%)</span>
-                            </div>
-                            <div class="w-full h-2 bg-sage-100 rounded-full overflow-hidden">
-                                <div class="h-full bg-emerald-500 rounded-full transition-all" style="width: ${pct}%"></div>
-                            </div>
-                        </div>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        window.createTask = async function() {
-            const titel = document.getElementById('newTaskTitle').value.trim();
-            const frist = document.getElementById('newTaskDeadline').value;
-            const beschreibung = document.getElementById('newTaskDesc').value.trim();
-            if (!titel) return showToast("Bitte einen Titel eingeben.", true);
-            const id = 'task_' + Date.now();
-            try {
-                await setDoc(doc(tasksCol(), id), {
-                    titel,
-                    beschreibung,
-                    frist,
-                    bestaetigungen: {}
-                });
-                document.getElementById('newTaskTitle').value = '';
-                document.getElementById('newTaskDeadline').value = '';
-                document.getElementById('newTaskDesc').value = '';
-                showToast("Aufgabe veröffentlicht!");
-            } catch (e) {
-                showToast("Fehler beim Erstellen der Aufgabe.", true);
-            }
-        };
-
-        window.deleteTask = async function(taskId) {
-            try {
-                await deleteDoc(doc(tasksCol(), taskId));
-                showToast("Aufgabe gelöscht.");
-            } catch (e) {
-                showToast("Fehler beim Löschen.", true);
-            }
-        };
-
-        // ===================================================================
-        // ADMIN: GÄRTEN VERWALTEN & CSV-EXPORT
-        // ===================================================================
-        function renderAdminManage() {
-            const tbody = document.getElementById('adminManageTableBody');
-            if (!tbody) return;
-            tbody.innerHTML = gardens.map(g => {
-                const conn = [
-                    g.hatWasser ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-blue-100 text-blue-800">Wasser</span>' : '',
-                    g.hatStrom ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-100 text-amber-800">Strom</span>' : ''
-                ].filter(Boolean).join(' ');
-                return `
-                    <tr class="hover:bg-sage-50/50 transition">
-                        <td class="px-4 py-3 font-semibold text-sage-900">${g.gartenNr}</td>
-                        <td class="px-4 py-3 font-medium text-slate-800">${g.name}</td>
-                        <td class="px-4 py-3 font-mono text-xs"><span class="bg-sage-100 text-sage-800 px-2 py-0.5 rounded font-bold">${g.pin || '----'}</span></td>
-                        <td class="px-4 py-3 flex gap-1">${conn || '–'}</td>
-                        <td class="px-4 py-3 text-xs text-slate-600">
-                            ${g.hatWasser ? `W: ${g.zaehlerAltWasser ?? 0} m³` : ''}
-                            ${g.hatWasser && g.hatStrom ? ' · ' : ''}
-                            ${g.hatStrom ? `S: ${g.zaehlerAltStrom ?? 0} kWh` : ''}
-                        </td>
-                        <td class="px-4 py-3 text-right">
-                            <button onclick="openEditGardenModal('${g.id}')" class="text-xs font-semibold text-sage-700 hover:text-sage-900 mr-2">Bearbeiten</button>
-                            <button onclick="deleteGarden('${g.id}')" class="text-xs font-semibold text-red-600 hover:text-red-800">Löschen</button>
-                        </td>
-                    </tr>
-                `;
-            }).join('');
-        }
-
+        // Neuer Garten hinzufügen
         window.addGarden = async function() {
             const nr = document.getElementById('newGardenNr').value.trim();
             const name = document.getElementById('newGardenName').value.trim();
-            const pinInput = document.getElementById('newGardenPin').value.trim();
+            const pin = document.getElementById('newGardenPin').value.trim() || genRandomPin();
             const wAlt = Number(document.getElementById('newGardenWaterAlt').value || 0);
             const pAlt = Number(document.getElementById('newGardenPowerAlt').value || 0);
-            const hatWasser = document.getElementById('newGardenHasWater').checked;
-            const hatStrom = document.getElementById('newGardenHasPower').checked;
+            const hasWater = document.getElementById('newGardenHasWater').checked;
+            const hasPower = document.getElementById('newGardenHasPower').checked;
 
-            if (!nr || !name) return showToast("Bitte Garten-Nr. und Name angeben.", true);
-            const id = 'garden_' + Date.now();
+            if (!nr || !name) {
+                return showToast("Bitte Garten-Nr. und Name angeben.", true);
+            }
+            const id = `garden_${Date.now()}`;
             try {
                 await setDoc(doc(gardensCol(), id), {
                     gartenNr: nr,
                     name,
-                    pin: /^\d{4}$/.test(pinInput) ? pinInput : genRandomPin(),
-                    hatWasser,
-                    hatStrom,
+                    pin,
+                    hatWasser: hasWater,
+                    hatStrom: hasPower,
                     anschrift: '',
                     telefon: '',
                     zaehlerAltWasser: wAlt,
@@ -1946,9 +1350,30 @@
                 document.getElementById('newGardenPin').value = '';
                 document.getElementById('newGardenWaterAlt').value = '';
                 document.getElementById('newGardenPowerAlt').value = '';
-                showToast("Neuer Garten hinzugefügt!");
+                showToast("Garten hinzugefügt!");
             } catch (e) {
                 showToast("Fehler beim Hinzufügen.", true);
+            }
+        };
+
+        window.updateSelectedDeleteCount = function() {
+            const count = document.querySelectorAll('.delete-garden-cb:checked').length;
+            const el = document.getElementById('selectedDeleteCount');
+            if (el) el.textContent = count === 1 ? '1 Garten ausgewählt' : `${count} Gärten ausgewählt`;
+        };
+
+        window.deleteSelectedGardens = async function() {
+            const checked = Array.from(document.querySelectorAll('.delete-garden-cb:checked'));
+            if (checked.length === 0) {
+                return showToast("Bitte zuerst mindestens einen Garten anhaken.", true);
+            }
+            try {
+                for (const cb of checked) {
+                    await deleteDoc(doc(gardensCol(), cb.value));
+                }
+                showToast(checked.length === 1 ? "Garten gelöscht." : `${checked.length} Gärten gelöscht.`);
+            } catch (e) {
+                showToast("Fehler beim Löschen.", true);
             }
         };
 
