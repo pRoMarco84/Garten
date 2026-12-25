@@ -619,8 +619,6 @@
                                 Jahr abschließen & neues Jahr starten
                             </button>
                             <button onclick="saveBillingSettings()" class="bg-sage-600 hover:bg-sage-700 text-white font-semibold px-6 py-2.5 rounded-xl shadow-sm transition flex items-center gap-2">
-                                <i data-lucide="save" class="w-4 h-4"></i>
-                                Abrechnungseinstellungen speichern
                             </button>
                         </div>
                             <i data-lucide="save" class="w-4 h-4"></i>
@@ -1897,6 +1895,35 @@
             } catch (e) {
                 console.error(e);
                 showToast("Fehler beim Archivieren.", true);
+            }
+        };
+        window.saveBillingSettings = async function() {
+            const getVal = (id) => document.getElementById(id)?.value ?? '';
+            const getNum = (id) => Number(getVal(id) || 0);
+            try {
+                await setDoc(settingsDocRef(), {
+                    ...settings,
+                    periode: String(getVal('setPeriode')).trim() || '2024',
+                    umlageVerlustAktiv: !!document.getElementById('setUmlageVerlust')?.checked,
+                    abrechnungFreigegeben: !!document.getElementById('setAbrechnungFreigegeben')?.checked,
+                    wasserHauptVerbrauch: getNum('setWaterMain'),
+                    wasserGesamtKosten: getNum('setWaterTotalCost'),
+                    wasserGrundgebuehr: getNum('setWaterBase'),
+                    wasserPreisProM3: getNum('setWaterPrice'),
+                    stromHauptVerbrauch: getNum('setPowerMain'),
+                    stromGesamtKosten: getNum('setPowerTotalCost'),
+                    stromGrundgebuehr: getNum('setPowerBase'),
+                    stromPreisProKwh: getNum('setPowerPrice'),
+                    verwalterName: String(getVal('setVerwalterName')).trim(),
+                    verwalterAdresse: String(getVal('setVerwalterAdresse')).trim(),
+                    verwalterIban: String(getVal('setVerwalterIban')).trim(),
+                    verwalterPaypal: String(getVal('setVerwalterPaypal')).trim(),
+                    zahlungsziel: String(getVal('setZahlungsziel')).trim()
+                });
+                showToast("Abrechnungseinstellungen gespeichert!");
+            } catch (e) {
+                console.error(e);
+                showToast("Fehler beim Speichern.", true);
             }
         };
         initApp();
