@@ -327,7 +327,7 @@
                     </div>
 
                     <!-- PDF Download für Nutzer (nur wenn vom Admin freigegeben) -->
-                    <div id="userPdfReleasedBox"
+                    <div id="userPdfReleasedBox">
                         <button onclick="downloadInvoicePDF()" class="w-full bg-sage-800 hover:bg-sage-900 active:scale-[0.99] text-white font-semibold py-2.5 rounded-xl shadow-sm transition flex items-center justify-center gap-2 text-sm">
                             <i data-lucide="file-down" class="w-4 h-4"></i>
                             Rechnung als PDF herunterladen
@@ -615,8 +615,7 @@
                         </div>
                     </div>
 
-                    <div class="flex justify-end pt-2">
-<div class="flex justify-end pt-2">
+                   <div class="flex justify-end pt-2">
                         <div class="flex flex-wrap gap-2">
                             <button onclick="archiveCurrentYear()" class="bg-amber-600 hover:bg-amber-700 text-white font-semibold px-5 py-2.5 rounded-xl shadow-sm transition flex items-center gap-2 text-sm">
                                 <i data-lucide="archive" class="w-4 h-4"></i>
@@ -628,6 +627,10 @@
                             </button>
                         </div>
                     </div>
+                </div>
+            </div>
+
+            <!-- ADMIN TAB 3: Termine & Aufgaben -->
                         
             <!-- ADMIN TAB 3: Termine & Aufgaben -->
             <div id="adminTabTasks" class="hidden space-y-6">
