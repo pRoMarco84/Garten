@@ -871,7 +871,15 @@
 
         // Globale App-Variablen
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'garten-verwaltung-app';
-        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+        const isHostedEnv = typeof __firebase_config !== 'undefined';
+        const firebaseConfig = isHostedEnv ? JSON.parse(__firebase_config) : {
+            apiKey: "AIzaSyCNbXERC2XfmWwWNykcgJIN0ngM3zSH3l8",
+            authDomain: "garten-verwaltung.firebaseapp.com",
+            projectId: "garten-verwaltung",
+            storageBucket: "garten-verwaltung.firebasestorage.app",
+            messagingSenderId: "859822923762",
+            appId: "1:859822923762:web:8b5acecb6eee94a6d3156b"
+        };
 
         let db, auth, currentUser = null;
         let gardens = [];
