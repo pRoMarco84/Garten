@@ -78,6 +78,9 @@
 
             <!-- Eingeloggt-Status & Abmelden -->
             <div id="headerSessionControls" class="hidden flex items-center gap-3">
+                <span id="headerYearBadge" class="text-xs font-bold px-3 py-1.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 inline-flex items-center gap-1">
+                    Jahr: <span id="headerYearText">2024</span>
+                </span>
                 <span id="headerUserBadge" class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-sage-100 text-sage-800 border border-sage-200 hidden sm:inline-flex items-center gap-1.5">
                 </span>
                 <button onclick="logout()" class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-sm font-semibold bg-red-50 text-red-700 hover:bg-red-100 border border-red-200 transition">
@@ -1028,6 +1031,9 @@
                 if (snap.exists()) {
                     settings = { ...settings, ...snap.data() };
                 }
+                const hy = document.getElementById('headerYearText');
+                if (hy) hy.textContent = settings.periode || '2024';
+                renderUserYearSelect();
                 if (currentSessionRole === 'admin') {
                     renderAdminOverview();
                     fillBillingForm();
