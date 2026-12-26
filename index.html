@@ -852,8 +852,8 @@
     </main>
 
     <!-- Admin-Modal: Garten bearbeiten / stellvertretend nachtragen -->
-    <div id="editGardenModal" class="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 hidden items-center justify-center p-3 sm:p-4" onclick="closeEditGardenModal()">
-        <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden" onclick="event.stopPropagation()">
+    <div id="editGardenModal" class="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 hidden items-center justify-center p-3 sm:p-4" onmousedown="if(event.target === this) closeEditGardenModal()">
+        <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
             <!-- Modal Header -->
             <div class="flex items-center justify-between px-5 py-4 border-b border-sage-200 bg-sage-50">
                 <div>
@@ -895,6 +895,10 @@
                             </div>
                         </div>
                         <div class="flex flex-wrap items-end gap-5 pb-2">
+                            <label class="inline-flex items-center gap-2 cursor-pointer text-sm font-medium text-blue-800">
+                                <input type="checkbox" id="editHasWater" onchange="document.getElementById('editWaterSection').classList.toggle('hidden', !this.checked)" class="w-4 h-4 text-blue-600 rounded">
+                                Hat Wasseranschluss
+                            </label>
                             <label class="inline-flex items-center gap-2 cursor-pointer text-sm font-medium text-slate-700">
                                 <input type="checkbox" id="editHasPower" onchange="document.getElementById('editPowerSection').classList.toggle('hidden', !this.checked)" class="w-4 h-4 text-sage-600 rounded">
                                 Hat Stromanschluss
@@ -911,7 +915,7 @@
                 <div class="space-y-3 pt-3 border-t border-sage-100">
                     <h4 class="text-xs font-bold uppercase tracking-wider text-sage-700">2. Zählerstände & Fotos</h4>
                     <!-- Wasser -->
-                    <div class="bg-blue-50/60 p-3.5 rounded-xl border border-blue-100 space-y-2.5">
+                    <div id="editWaterSection" class="bg-blue-50/60 p-3.5 rounded-xl border border-blue-100 space-y-2.5">
                         <span class="text-xs font-bold text-blue-900 flex items-center gap-1.5">
                             <i data-lucide="droplets" class="w-3.5 h-3.5 text-blue-600"></i> Wasserzähler (m³)
                         </span>
@@ -2082,6 +2086,8 @@ const activeGardens = gardens.filter(x => !x.inaktiv);
             document.getElementById('editPhone').value = g.telefon || '';
             document.getElementById('editAddress').value = g.anschrift || '';
             document.getElementById('editPin').value = g.pin || genRandomPin();
+            document.getElementById('editHasWater').checked = !!g.hatWasser;
+            document.getElementById('editWaterSection')?.classList.toggle('hidden', !g.hatWasser);
             document.getElementById('editHasPower').checked = !!g.hatStrom;
             document.getElementById('editInactive').checked = !!g.inaktiv;
             document.getElementById('editPowerSection').classList.toggle('hidden', !g.hatStrom);
@@ -2186,6 +2192,7 @@ const activeGardens = gardens.filter(x => !x.inaktiv);
             const g = gardens.find(x => x.id === gId);
             if (!g) return;
 
+            const hasWater = document.getElementById('editHasWater').checked;
             const hasPower = document.getElementById('editHasPower').checked;
             const wNewVal = document.getElementById('editWaterNew').value;
             const pNewVal = document.getElementById('editPowerNew').value;
@@ -2203,11 +2210,12 @@ const activeGardens = gardens.filter(x => !x.inaktiv);
                     telefon: document.getElementById('editPhone').value.trim(),
                     anschrift: document.getElementById('editAddress').value.trim(),
                     pin: document.getElementById('editPin').value.trim() || g.pin,
+                    hatWasser: hasWater,
                     hatStrom: hasPower,
                     inaktiv: document.getElementById('editInactive').checked,
                     zaehlerAltWasser: Number(document.getElementById('editWaterAlt').value || 0),
-                    zaehlerNeuWasser: wNewVal !== '' ? Number(wNewVal) : null,
-                    fotoWasserUrl: editTempWaterPhoto,
+                    zaehlerNeuWasser: hasWater && wNewVal !== '' ? Number(wNewVal) : null,
+                    fotoWasserUrl: hasWater ? editTempWaterPhoto : '',
                     zaehlerAltStrom: Number(document.getElementById('editPowerAlt').value || 0),
                     zaehlerNeuStrom: hasPower && pNewVal !== '' ? Number(pNewVal) : null,
                     fotoStromUrl: hasPower ? editTempPowerPhoto : '',
