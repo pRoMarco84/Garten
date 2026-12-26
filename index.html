@@ -483,35 +483,21 @@
                     <span id="overviewBannerCount" class="text-xs font-medium opacity-80">0 Gärten</span>
                 </div>
                 <!-- KPI-Karten -->
-                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                    <div class="bg-white p-4 rounded-2xl border border-sage-200 shadow-sm">
-                        <p class="text-xs text-slate-500 font-medium">Gärten gesamt</p>
-                        <p class="text-2xl font-bold text-sage-900 mt-1" id="kpiTotalGardens">0</p>
-                        <p class="text-[11px] text-slate-400 mt-0.5"><span id="kpiWaterCount">0</span> Wasser · <span id="kpiPowerCount">0</span> Strom</p>
-                    </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div class="bg-white p-4 rounded-2xl border border-sage-200 shadow-sm">
                         <p class="text-xs text-slate-500 font-medium">Zahlung bestätigt</p>
-                        <div class="mt-1.5 space-y-1 text-sm">
-                            <div class="flex items-center justify-between"><span class="text-xs font-bold text-blue-700">W</span><span class="font-bold text-emerald-600" id="kpiPaidConfirmedW">0</span></div>
-                            <div class="flex items-center justify-between"><span class="text-xs font-bold text-amber-700">S</span><span class="font-bold text-emerald-600" id="kpiPaidConfirmedP">0</span></div>
-                        </div>
-                        <p class="text-[11px] text-amber-600 font-medium mt-1">W: <span id="kpiPaidReportedW">0</span> · S: <span id="kpiPaidReportedP">0</span> offen zur Prüfung</p>
+                        <p class="text-2xl font-bold text-emerald-600 mt-1" id="kpiPaidConfirmed">0 / 0</p>
+                        <p class="text-[11px] text-amber-600 font-medium mt-0.5"><span id="kpiPaidReported">0</span> offen zur Prüfung</p>
                     </div>
                     <div class="bg-white p-4 rounded-2xl border border-sage-200 shadow-sm">
                         <p class="text-xs text-slate-500 font-medium">Summe Abrechnungen</p>
-                        <div class="mt-1.5 space-y-1 text-sm">
-                            <div class="flex items-center justify-between"><span class="text-xs font-bold text-blue-700">W</span><span class="font-bold text-sage-900" id="kpiTotalSumW">0,00 €</span></div>
-                            <div class="flex items-center justify-between"><span class="text-xs font-bold text-amber-700">S</span><span class="font-bold text-sage-900" id="kpiTotalSumP">0,00 €</span></div>
-                        </div>
-                        <p class="text-[11px] text-slate-400 mt-1">W: <span id="kpiPeriodW">2024</span> · S: <span id="kpiPeriodP">2025</span></p>
+                        <p class="text-2xl font-bold text-sage-900 mt-1" id="kpiTotalSum">0,00 €</p>
+                        <p class="text-[11px] text-slate-400 mt-0.5">Abrechnungsjahr <span id="kpiPeriod">2024</span></p>
                     </div>
                     <div class="bg-white p-4 rounded-2xl border border-sage-200 shadow-sm">
                         <p class="text-xs text-slate-500 font-medium">Zähler gemeldet</p>
-                        <div class="mt-1.5 space-y-1 text-sm">
-                            <div class="flex items-center justify-between"><span class="text-xs font-bold text-blue-700">W</span><span class="font-bold text-blue-600" id="kpiMetersDoneW">0</span></div>
-                            <div class="flex items-center justify-between"><span class="text-xs font-bold text-amber-700">S</span><span class="font-bold text-amber-600" id="kpiMetersDoneP">0</span></div>
-                        </div>
-                        <p class="text-[11px] text-slate-400 mt-1">Aktuelle Stände eingetragen</p>
+                        <p class="text-2xl font-bold text-blue-600 mt-1" id="kpiMetersDone">0 / 0</p>
+                        <p class="text-[11px] text-slate-400 mt-0.5">Aktuelle Stände eingetragen</p>
                     </div>
                 </div>
 
@@ -1412,22 +1398,21 @@
             const wReleased = !!(settings.wasserFreigegeben ?? settings.abrechnungFreigegeben);
             const pReleased = !!(settings.stromFreigegeben ?? settings.abrechnungFreigegeben);
 
-            document.getElementById('kpiTotalGardens').textContent = activeGardens.length;
-            document.getElementById('kpiWaterCount').textContent = waterUsers;
-            document.getElementById('kpiPowerCount').textContent = powerUsers;
+            const elPaidC = document.getElementById('kpiPaidConfirmed');
+            if (elPaidC) elPaidC.textContent = isW ? `${wConfirmed} / ${waterUsers}` : `${pConfirmed} / ${powerUsers}`;
+            const elPaidR = document.getElementById('kpiPaidReported');
+            if (elPaidR) elPaidR.textContent = isW ? wReported : pReported;
 
-            document.getElementById('kpiPaidConfirmedW').textContent = `${wConfirmed} / ${waterUsers}`;
-            document.getElementById('kpiPaidConfirmedP').textContent = `${pConfirmed} / ${powerUsers}`;
-            document.getElementById('kpiPaidReportedW').textContent = wReported;
-            document.getElementById('kpiPaidReportedP').textContent = pReported;
+            const elSum = document.getElementById('kpiTotalSum');
+            if (elSum) elSum.textContent = fmtEur(isW ? wTotalSum : pTotalSum);
+            const elPer = document.getElementById('kpiPeriod');
+            if (elPer) elPer.textContent = isW ? wPeriode : pPeriode;
 
-            document.getElementById('kpiTotalSumW').textContent = fmtEur(wTotalSum);
-            document.getElementById('kpiTotalSumP').textContent = fmtEur(pTotalSum);
-            document.getElementById('kpiPeriodW').textContent = wPeriode;
-            document.getElementById('kpiPeriodP').textContent = pPeriode;
-
-            document.getElementById('kpiMetersDoneW').textContent = `${wMetersDone} / ${waterUsers}`;
-            document.getElementById('kpiMetersDoneP').textContent = `${pMetersDone} / ${powerUsers}`;
+            const elMeters = document.getElementById('kpiMetersDone');
+            if (elMeters) {
+                elMeters.textContent = isW ? `${wMetersDone} / ${waterUsers}` : `${pMetersDone} / ${powerUsers}`;
+                elMeters.className = isW ? 'text-2xl font-bold text-blue-600 mt-1' : 'text-2xl font-bold text-amber-600 mt-1';
+            }
 
             const remBox = document.getElementById('adminReminderBoxes');
             if (remBox) {
@@ -1468,7 +1453,7 @@
 
                 // Zähler offen: Wasser
                 const missingWaterMeters = activeGardens.filter(g => g.hatWasser && (g.zaehlerNeuWasser === null || g.zaehlerNeuWasser === undefined));
-                if (missingWaterMeters.length > 0 && !wReleased) {
+                if (isW && missingWaterMeters.length > 0 && !wReleased) {
                     html += renderRemList(
                         missingWaterMeters,
                         `💧 Wasser-Zähler offen (${wPeriode})`,
@@ -1480,7 +1465,7 @@
 
                 // Zähler offen: Strom
                 const missingPowerMeters = activeGardens.filter(g => g.hatStrom && (g.zaehlerNeuStrom === null || g.zaehlerNeuStrom === undefined));
-                if (missingPowerMeters.length > 0 && !pReleased) {
+                if (!isW && missingPowerMeters.length > 0 && !pReleased) {
                     html += renderRemList(
                         missingPowerMeters,
                         `⚡ Strom-Zähler offen (${pPeriode})`,
@@ -1494,7 +1479,7 @@
                 const missingWaterPay = wReleased
                     ? activeGardens.filter(g => g.hatWasser && (g.zahlungStatusWasser || g.zahlungStatus || 'offen') === 'offen')
                     : [];
-                if (missingWaterPay.length > 0) {
+                if (isW && missingWaterPay.length > 0) {
                     html += renderRemList(
                         missingWaterPay,
                         `💧 Zahlung Wasser offen (${wPeriode})`,
@@ -1512,7 +1497,7 @@
                 const missingPowerPay = pReleased
                     ? activeGardens.filter(g => g.hatStrom && (g.zahlungStatusStrom || g.zahlungStatus || 'offen') === 'offen')
                     : [];
-                if (missingPowerPay.length > 0) {
+                if (!isW && missingPowerPay.length > 0) {
                     html += renderRemList(
                         missingPowerPay,
                         `⚡ Zahlung Strom offen (${pPeriode})`,
@@ -1548,7 +1533,7 @@
                 const meterLines = [];
                 const amountLines = [];
                 const badgeLines = [];
-                if (g.hatWasser) {
+                if (isW && g.hatWasser) {
                     const wTxt = g.zaehlerNeuWasser !== null && g.zaehlerNeuWasser !== undefined
                         ? `${g.zaehlerNeuWasser} m³ (${fmtNum(b.waterDiff, 2)} m³)`
                         : 'offen';
@@ -1556,7 +1541,7 @@
                     amountLines.push(`<div class="flex items-center justify-end gap-1.5 whitespace-nowrap"><span class="text-[10px] font-bold text-blue-700">W</span><span class="font-semibold text-sage-900">${fmtEur(wSum)}</span></div>`);
                     badgeLines.push(`<div class="flex items-center gap-1.5 whitespace-nowrap"><span class="text-[10px] font-bold text-blue-700">W</span>${renderBadge(wStatus)}</div>`);
                 }
-                if (g.hatStrom) {
+                if (!isW && g.hatStrom) {
                     const pTxt = g.zaehlerNeuStrom !== null && g.zaehlerNeuStrom !== undefined
                         ? `${g.zaehlerNeuStrom} kWh (${fmtNum(b.powerDiff, 1)} kWh)`
                         : 'offen';
