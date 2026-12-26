@@ -385,7 +385,16 @@
                             </label>
                         </div>
                         <input type="text" id="inputPayNote" placeholder="Optionale Notiz (z. B. In Briefkasten geworfen)" class="w-full bg-sage-50 border border-sage-200 rounded-xl p-2.5 text-sm outline-none focus:ring-2 focus:ring-sage-500">
-                        <button onclick="reportPayment()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-xl transition flex items-center justify-center gap-2 shadow-sm">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <button id="btnReportPayWater" type="button" onclick="reportPayment('wasser')" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-xl transition flex items-center justify-center gap-2 shadow-sm text-sm">
+                                <i data-lucide="droplets" class="w-4 h-4"></i>
+                                Wasser bezahlt
+                            </button>
+                            <button id="btnReportPayPower" type="button" onclick="reportPayment('strom')" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-semibold py-2.5 rounded-xl transition flex items-center justify-center gap-2 shadow-sm text-sm">
+                                <i data-lucide="zap" class="w-4 h-4"></i>
+                                Strom bezahlt
+                            </button>
+                        </div>
                             <i data-lucide="check-circle" class="w-4 h-4"></i>
                             Ich habe bezahlt
                         </button>
@@ -964,13 +973,21 @@
                     </div>
                 </div>
 
-                <!-- 4. Zahlungsstatus -->
+                <!-- 4. Zahlungsstatus (Wasser & Strom getrennt) -->
                 <div class="space-y-3 pt-3 border-t border-sage-100">
-                    <h4 class="text-xs font-bold uppercase tracking-wider text-sage-700">4. Zahlungsstatus</h4>
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-sage-700">4. Zahlungsstatus (Wasser &amp; Strom getrennt)</h4>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                            <label class="block text-xs font-medium text-slate-600 mb-1">Status</label>
-                            <select id="editPayStatus" class="w-full bg-sage-50 border border-sage-200 rounded-xl p-2.5 text-sm">
+                            <label class="block text-xs font-medium text-blue-800 mb-1">💧 Status Wasser</label>
+                            <select id="editPayStatusWater" class="w-full bg-blue-50 border border-blue-200 rounded-xl p-2.5 text-sm">
+                                <option value="offen">🔴 Offen</option>
+                                <option value="gemeldet">🟡 Bezahlt gemeldet</option>
+                                <option value="bestaetigt">🟢 Bestätigt</option>
+                            </select>
+                        </div>
+                        <div id="editPayStatusPowerBox">
+                            <label class="block text-xs font-medium text-amber-800 mb-1">⚡ Status Strom</label>
+                            <select id="editPayStatusPower" class="w-full bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-sm">
                                 <option value="offen">🔴 Offen</option>
                                 <option value="gemeldet">🟡 Bezahlt gemeldet</option>
                                 <option value="bestaetigt">🟢 Bestätigt</option>
@@ -985,7 +1002,7 @@
                                 <option value="PayPal">PayPal</option>
                             </select>
                         </div>
-                        <div class="sm:col-span-2">
+                        <div>
                             <label class="block text-xs font-medium text-slate-600 mb-1">Notiz (z. B. Bar erhalten am...)</label>
                             <input type="text" id="editPayNote" placeholder="z. B. Bar übergeben am 15.11." class="w-full bg-sage-50 border border-sage-200 rounded-xl p-2.5 text-sm">
                         </div>
@@ -1622,31 +1639,42 @@ const activeGardens = gardens.filter(x => !x.inaktiv);
         function renderUserView() {
             const g = gardens.find(x => x.id === selectedGardenId);
             if (!g) return;
+            const isArchive = selectedUserArchiveYear !== 'current';
+            const arch = isArchive ? archives.find(a => a.id === selectedUserArchiveYear) : null;
+            const viewSettings = (arch && arch.settings) ? arch.settings : settings;
             const b = calcGardenBill(g);
+            const viewData = (arch && arch.gardens && arch.gardens[g.id])
+                ? { ...g, ...arch.gardens[g.id] }
+                : { ...g, ...b };
+
             document.getElementById('userBannerNr').textContent = g.gartenNr;
             document.getElementById('userBannerName').textContent = g.name;
-            document.getElementById('userBillPeriod').textContent = settings.periode || '2026';
-            const waterReleased = !!(settings.wasserFreigegeben ?? settings.abrechnungFreigegeben);
-            const powerReleased = !!(settings.stromFreigegeben ?? settings.abrechnungFreigegeben);
-            const anyReleased = (g.hatWasser && waterReleased) || (g.hatStrom && powerReleased);
+            document.getElementById('userBillPeriod').textContent = isArchive
+                ? (arch?.periode || viewSettings.periode || '2024')
+                : (settings.periode || '2026');
 
-            const wRate = Number(settings.wasserMwstProzent ?? settings.mwstProzent ?? 19);
-            const pRate = Number(settings.stromMwstProzent ?? settings.mwstProzent ?? 19);
-            const wNet = b.waterNet ?? (b.waterCost + b.waterBase + b.waterLossCost);
-            const wTax = b.waterTax ?? (wNet * (wRate / 100));
-            const wGross = b.waterGross ?? (wNet + wTax);
-            const pNet = b.powerNet ?? (b.powerCost + b.powerBase + b.powerLossCost);
-            const pTax = b.powerTax ?? (pNet * (pRate / 100));
-            const pGross = b.powerGross ?? (pNet + pTax);
+            // Ein archiviertes Jahr ist bereits abgeschlossen -> immer anzeigen!
+            const waterReleased = isArchive ? true : !!(viewSettings.wasserFreigegeben ?? viewSettings.abrechnungFreigegeben);
+            const powerReleased = isArchive ? true : !!(viewSettings.stromFreigegeben ?? viewSettings.abrechnungFreigegeben);
+            const anyReleased = (viewData.hatWasser && waterReleased) || (viewData.hatStrom && powerReleased);
 
-            const visibleNet = (g.hatWasser && waterReleased ? wNet : 0) + (g.hatStrom && powerReleased ? pNet : 0);
-            const visibleTax = (g.hatWasser && waterReleased ? wTax : 0) + (g.hatStrom && powerReleased ? pTax : 0);
-            const visibleGross = (g.hatWasser && waterReleased ? wGross : 0) + (g.hatStrom && powerReleased ? pGross : 0);
+            const wRate = Number(viewSettings.wasserMwstProzent ?? viewSettings.mwstProzent ?? 19);
+            const pRate = Number(viewSettings.stromMwstProzent ?? viewSettings.mwstProzent ?? 19);
+            const wNet = viewData.waterNet ?? ((viewData.waterCost || 0) + (viewData.waterBase || 0) + (viewData.waterLossCost || 0));
+            const wTax = viewData.waterTax ?? (wNet * (wRate / 100));
+            const wGross = viewData.waterGross ?? (wNet + wTax);
+            const pNet = viewData.powerNet ?? ((viewData.powerCost || 0) + (viewData.powerBase || 0) + (viewData.powerLossCost || 0));
+            const pTax = viewData.powerTax ?? (pNet * (pRate / 100));
+            const pGross = viewData.powerGross ?? (pNet + pTax);
 
-            document.getElementById('billWaterM3').textContent = fmtNum(b.waterDiff, 2);
-            document.getElementById('billWaterPrice').textContent = fmtNum(settings.wasserPreisProM3, 2);
-            document.getElementById('billWaterCost').textContent = fmtEur(b.waterCost);
-            document.getElementById('billWaterBase').textContent = fmtEur(b.waterBase);
+            const visibleNet = (viewData.hatWasser && waterReleased ? wNet : 0) + (viewData.hatStrom && powerReleased ? pNet : 0);
+            const visibleTax = (viewData.hatWasser && waterReleased ? wTax : 0) + (viewData.hatStrom && powerReleased ? pTax : 0);
+            const visibleGross = (viewData.hatWasser && waterReleased ? wGross : 0) + (viewData.hatStrom && powerReleased ? pGross : 0);
+
+            document.getElementById('billWaterM3').textContent = fmtNum(viewData.waterDiff || 0, 2);
+            document.getElementById('billWaterPrice').textContent = fmtNum(viewSettings.wasserPreisProM3 || 0, 2);
+            document.getElementById('billWaterCost').textContent = fmtEur(viewData.waterCost || 0);
+            document.getElementById('billWaterBase').textContent = fmtEur(viewData.waterBase || 0);
             const billWaterTotalEl = document.getElementById('billWaterTotal');
             if (billWaterTotalEl) billWaterTotalEl.textContent = fmtEur(wGross);
             const billPowerTotalEl = document.getElementById('billPowerTotal');
@@ -1694,24 +1722,24 @@ const activeGardens = gardens.filter(x => !x.inaktiv);
             const waterCardEl = document.getElementById('userWaterCard');
             if (waterCardEl) waterCardEl.classList.toggle('hidden', !g.hatWasser);
             const billWaterRowEl = document.getElementById('billWaterRow');
-            if (billWaterRowEl) billWaterRowEl.classList.toggle('hidden', !(g.hatWasser && waterReleased));
-            if (g.hatStrom) {
-                document.getElementById('userPowerCard').classList.remove('hidden');
+            if (billWaterRowEl) billWaterRowEl.classList.toggle('hidden', !(viewData.hatWasser && waterReleased));
+            if (viewData.hatStrom) {
+                document.getElementById('userPowerCard').classList.toggle('hidden', !g.hatStrom);
                 document.getElementById('billPowerRow').classList.toggle('hidden', !powerReleased);
                 document.getElementById('userPowerOld').textContent = g.zaehlerAltStrom ?? 0;
-                document.getElementById('billPowerKwh').textContent = fmtNum(b.powerDiff, 1);
-                document.getElementById('billPowerPrice').textContent = fmtNum(settings.stromPreisProKwh, 2);
-                document.getElementById('billPowerCost').textContent = fmtEur(b.powerCost);
-                document.getElementById('billPowerBase').textContent = fmtEur(b.powerBase);
+                document.getElementById('billPowerKwh').textContent = fmtNum(viewData.powerDiff || 0, 1);
+                document.getElementById('billPowerPrice').textContent = fmtNum(viewSettings.stromPreisProKwh || 0, 2);
+                document.getElementById('billPowerCost').textContent = fmtEur(viewData.powerCost || 0);
+                document.getElementById('billPowerBase').textContent = fmtEur(viewData.powerBase || 0);
             } else {
-                document.getElementById('userPowerCard').classList.add('hidden');
+                document.getElementById('userPowerCard').classList.toggle('hidden', !g.hatStrom);
                 document.getElementById('billPowerRow').classList.add('hidden');
             }
             document.getElementById('userBillingContent').classList.toggle('hidden', !anyReleased);
             document.getElementById('userPdfLockedBox').classList.toggle('hidden', anyReleased);
             document.getElementById('userPaymentBadge').classList.toggle('hidden', !anyReleased);
             const pdfAllBox = document.getElementById('userPdfReleasedBox');
-            if (pdfAllBox) pdfAllBox.classList.toggle('hidden', !((g.hatWasser ? waterReleased : true) && (g.hatStrom ? powerReleased : true)));
+            if (pdfAllBox) pdfAllBox.classList.toggle('hidden', !((viewData.hatWasser ? waterReleased : true) && (viewData.hatStrom ? powerReleased : true)));
             const utList = document.getElementById('userTasksList');
             if (utList) {
                 utList.innerHTML = tasks.length === 0
@@ -1849,20 +1877,34 @@ const activeGardens = gardens.filter(x => !x.inaktiv);
             }
         };
 
-        window.reportPayment = async function() {
+        window.reportPayment = async function(type = 'gesamt') {
             const g = gardens.find(x => x.id === selectedGardenId);
             if (!g) return;
             const methodEl = document.querySelector('input[name="payMethod"]:checked');
             const method = methodEl ? methodEl.value : 'Überweisung';
             const note = document.getElementById('inputPayNote').value.trim();
+            const today = new Date().toLocaleDateString('de-DE');
+
+            const wStatus = (type === 'wasser' || type === 'gesamt') ? 'gemeldet' : (g.zahlungStatusWasser || g.zahlungStatus || 'offen');
+            const pStatus = (type === 'strom' || type === 'gesamt') ? 'gemeldet' : (g.zahlungStatusStrom || g.zahlungStatus || 'offen');
+            const totalStatus = (wStatus === 'bestaetigt' && (!g.hatStrom || pStatus === 'bestaetigt'))
+                ? 'bestaetigt'
+                : (wStatus === 'gemeldet' || (g.hatStrom && pStatus === 'gemeldet'))
+                    ? 'gemeldet'
+                    : 'offen';
+
+            const updateData = {
+                zahlungStatus: totalStatus,
+                zahlungMethode: method,
+                zahlungNotiz: note,
+                zahlungDatum: today
+            };
+            if (type === 'wasser' || type === 'gesamt') updateData.zahlungStatusWasser = 'gemeldet';
+            if (type === 'strom' || type === 'gesamt') updateData.zahlungStatusStrom = 'gemeldet';
+
             try {
-                await updateDoc(doc(gardensCol(), g.id), {
-                    zahlungStatus: 'gemeldet',
-                    zahlungMethode: method,
-                    zahlungNotiz: note,
-                    zahlungDatum: new Date().toLocaleDateString('de-DE')
-                });
-                showToast("Zahlung gemeldet! Der Verwalter prüft sie.");
+                await updateDoc(doc(gardensCol(), g.id), updateData);
+                showToast(type === 'wasser' ? "Wasser-Zahlung gemeldet!" : type === 'strom' ? "Strom-Zahlung gemeldet!" : "Zahlung gemeldet!");
             } catch (e) {
                 console.error(e);
                 showToast("Fehler beim Melden der Zahlung.", true);
@@ -2070,7 +2112,9 @@ const activeGardens = gardens.filter(x => !x.inaktiv);
                 }).join('');
             }
 
-            document.getElementById('editPayStatus').value = g.zahlungStatus || 'offen';
+            document.getElementById('editPayStatusWater').value = g.zahlungStatusWasser || g.zahlungStatus || 'offen';
+            document.getElementById('editPayStatusPower').value = g.zahlungStatusStrom || g.zahlungStatus || 'offen';
+            document.getElementById('editPayStatusPowerBox')?.classList.toggle('hidden', !g.hatStrom);
             document.getElementById('editPayMethod').value = g.zahlungMethode || '';
             document.getElementById('editPayNote').value = g.zahlungNotiz || '';
 
@@ -2145,7 +2189,13 @@ const activeGardens = gardens.filter(x => !x.inaktiv);
             const hasPower = document.getElementById('editHasPower').checked;
             const wNewVal = document.getElementById('editWaterNew').value;
             const pNewVal = document.getElementById('editPowerNew').value;
-            const payStatus = document.getElementById('editPayStatus').value;
+            const payStatusWater = document.getElementById('editPayStatusWater').value;
+            const payStatusPower = hasPower ? document.getElementById('editPayStatusPower').value : 'offen';
+            const payStatus = (payStatusWater === 'bestaetigt' && (!hasPower || payStatusPower === 'bestaetigt'))
+                ? 'bestaetigt'
+                : (payStatusWater === 'gemeldet' || (hasPower && payStatusPower === 'gemeldet'))
+                    ? 'gemeldet'
+                    : 'offen';
 
             try {
                 await updateDoc(doc(gardensCol(), gId), {
@@ -2161,6 +2211,8 @@ const activeGardens = gardens.filter(x => !x.inaktiv);
                     zaehlerAltStrom: Number(document.getElementById('editPowerAlt').value || 0),
                     zaehlerNeuStrom: hasPower && pNewVal !== '' ? Number(pNewVal) : null,
                     fotoStromUrl: hasPower ? editTempPowerPhoto : '',
+                    zahlungStatusWasser: payStatusWater,
+                    zahlungStatusStrom: payStatusPower,
                     zahlungStatus: payStatus,
                     zahlungMethode: document.getElementById('editPayMethod').value,
                     zahlungNotiz: document.getElementById('editPayNote').value.trim(),
