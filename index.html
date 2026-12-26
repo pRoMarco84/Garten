@@ -201,7 +201,7 @@
                         <div class="flex items-center justify-between">
                             <span class="font-semibold text-blue-900 flex items-center gap-1.5">
                                 <i data-lucide="droplets" class="w-4 h-4 text-blue-600"></i>
-                                Wasserzähler
+                                Wasserzähler – Jahr <span id="userWaterYearLabel">2024</span>
                             </span>
                             <span class="text-xs font-medium bg-white text-blue-800 px-2.5 py-1 rounded-full border border-blue-200">
                                 Vorjahr: <span id="userWaterOld">0</span> m³
@@ -239,7 +239,7 @@
                         <div class="flex items-center justify-between">
                             <span class="font-semibold text-amber-900 flex items-center gap-1.5">
                                 <i data-lucide="zap" class="w-4 h-4 text-amber-500"></i>
-                                Stromzähler
+                                Stromzähler – Jahr <span id="userPowerYearLabel">2025</span>
                             </span>
                             <span class="text-xs font-medium bg-white text-amber-800 px-2.5 py-1 rounded-full border border-amber-200">
                                 Vorjahr: <span id="userPowerOld">0</span> kWh
@@ -915,7 +915,7 @@
                     <!-- Wasser -->
                     <div id="editWaterSection" class="bg-blue-50/60 p-3.5 rounded-xl border border-blue-100 space-y-2.5">
                         <span class="text-xs font-bold text-blue-900 flex items-center gap-1.5">
-                            <i data-lucide="droplets" class="w-3.5 h-3.5 text-blue-600"></i> Wasserzähler (m³)
+                            <i data-lucide="droplets" class="w-3.5 h-3.5 text-blue-600"></i> Wasserzähler (m³) – Jahr <span id="editWaterYearLabel">2024</span>
                         </span>
                         <div class="grid grid-cols-2 gap-3">
                             <div>
@@ -942,7 +942,7 @@
                     <!-- Strom -->
                     <div id="editPowerSection" class="bg-amber-50/60 p-3.5 rounded-xl border border-amber-100 space-y-2.5">
                         <span class="text-xs font-bold text-amber-900 flex items-center gap-1.5">
-                            <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-500"></i> Stromzähler (kWh)
+                            <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-500"></i> Stromzähler (kWh) – Jahr <span id="editPowerYearLabel">2025</span>
                         </span>
                         <div class="grid grid-cols-2 gap-3">
                             <div>
@@ -1718,6 +1718,10 @@
         document.getElementById('inputContactName').value = g.name || '';
             document.getElementById('inputContactAddress').value = g.anschrift || '';
             document.getElementById('inputContactPhone').value = g.telefon || '';
+            const uWaterYr = document.getElementById('userWaterYearLabel');
+            if (uWaterYr) uWaterYr.textContent = settings.wasserPeriode || settings.periode || '2024';
+            const uPowerYr = document.getElementById('userPowerYearLabel');
+            if (uPowerYr) uPowerYr.textContent = settings.stromPeriode || settings.periode || '2025';
             const waterOldEl = document.getElementById('userWaterOld');
             if (waterOldEl) waterOldEl.textContent = g.zaehlerAltWasser ?? 0;
             const waterNewEl = document.getElementById('inputWaterNew');
@@ -2109,6 +2113,11 @@
             document.getElementById('editHasPower').checked = !!g.hatStrom;
             document.getElementById('editInactive').checked = !!g.inaktiv;
             document.getElementById('editPowerSection').classList.toggle('hidden', !g.hatStrom);
+
+            const wYearEl = document.getElementById('editWaterYearLabel');
+            if (wYearEl) wYearEl.textContent = settings.wasserPeriode || settings.periode || '2024';
+            const pYearEl = document.getElementById('editPowerYearLabel');
+            if (pYearEl) pYearEl.textContent = settings.stromPeriode || settings.periode || '2025';
 
             document.getElementById('editWaterAlt').value = g.zaehlerAltWasser ?? 0;
             document.getElementById('editWaterNew').value = g.zaehlerNeuWasser ?? '';
