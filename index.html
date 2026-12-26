@@ -2398,10 +2398,14 @@ const activeGardens = gardens.filter(x => !x.inaktiv);
                 pdf.text(`Zählerstand: ${d.zaehlerAltWasser ?? 0} m³ -> ${d.zaehlerNeuWasser ?? '-'} m³ (Verbrauch: ${fmtNum(d.waterDiff, 2)} m³)`, 18, y); y += 5;
                 pdf.text(`Verbrauchskosten (${fmtNum(d.waterDiff, 2)} m³ × ${fmtNum(s.wasserPreisProM3, 2)} €)`, 18, y);
                 pdf.text(fmtEur(d.waterCost), 196, y, { align: 'right' }); y += 5;
-                pdf.text('Anteilige Grundgebühr Wasser', 18, y);
+                const wBaseTotal = Number(s.wasserGrundgebuehr || 0);
+                const wUsersCount = new Set(gardens.filter(x => !x.inaktiv && x.hatWasser).map(x => String(x.gartenNr || '').trim())).size || 1;
+                const wLossTotal = (d.waterLossM3 || 0) * wUsersCount;
+
+                pdf.text(`Anteilige Grundgebühr (Gesamt: ${fmtEur(wBaseTotal)})`, 18, y);
                 pdf.text(fmtEur(d.waterBase), 196, y, { align: 'right' }); y += 5;
                 if (d.waterLossCost > 0) {
-                    pdf.text(`Anteiliger Verlust (${fmtNum(d.waterLossM3, 2)} m³)`, 18, y);
+                    pdf.text(`Anteiliger Verlust (Gesamtverlust: ${fmtNum(wLossTotal, 2)} m³)`, 18, y);
                     pdf.text(fmtEur(d.waterLossCost), 196, y, { align: 'right' }); y += 5;
                 }
                 y += 4;
@@ -2413,10 +2417,14 @@ const activeGardens = gardens.filter(x => !x.inaktiv);
                 pdf.text(`Zählerstand: ${d.zaehlerAltStrom ?? 0} kWh -> ${d.zaehlerNeuStrom ?? '-'} kWh (Verbrauch: ${fmtNum(d.powerDiff, 1)} kWh)`, 18, y); y += 5;
                 pdf.text(`Verbrauchskosten (${fmtNum(d.powerDiff, 1)} kWh × ${fmtNum(s.stromPreisProKwh, 2)} €)`, 18, y);
                 pdf.text(fmtEur(d.powerCost), 196, y, { align: 'right' }); y += 5;
-                pdf.text('Anteilige Grundgebühr Strom', 18, y);
+                const pBaseTotal = Number(s.stromGrundgebuehr || 0);
+                const pUsersCount = new Set(gardens.filter(x => !x.inaktiv && x.hatStrom).map(x => String(x.gartenNr || '').trim())).size || 1;
+                const pLossTotal = (d.powerLossKwh || 0) * pUsersCount;
+
+                pdf.text(`Anteilige Grundgebühr Strom (Gesamt: ${fmtEur(pBaseTotal)})`, 18, y);
                 pdf.text(fmtEur(d.powerBase), 196, y, { align: 'right' }); y += 5;
                 if (d.powerLossCost > 0) {
-                    pdf.text(`Anteiliger Verlust (${fmtNum(d.powerLossKwh, 2)} kWh)`, 18, y);
+                    pdf.text(`Anteiliger Verlust (Gesamtverlust: ${fmtNum(pLossTotal, 2)} kWh)`, 18, y);
                     pdf.text(fmtEur(d.powerLossCost), 196, y, { align: 'right' }); y += 5;
                 }
                 y += 4;
