@@ -2253,6 +2253,48 @@ const remBox = document.getElementById('adminReminderBoxes');
             pdf.save(`Rechnung_Garten_${d.gartenNr || g.gartenNr}_${periode}.pdf`);
             showToast("PDF-Rechnung wird heruntergeladen!");
         };
+
+        window.createTask = async function() {
+            const titleEl = document.getElementById('newTaskTitle');
+            const deadlineEl = document.getElementById('newTaskDeadline');
+            const descEl = document.getElementById('newTaskDesc');
+
+            const titel = titleEl ? titleEl.value.trim() : '';
+            const frist = deadlineEl ? deadlineEl.value : '';
+            const beschreibung = descEl ? descEl.value.trim() : '';
+
+            if (!titel) {
+                return showToast("Bitte einen Titel für die Aufgabe eingeben.", true);
+            }
+
+            try {
+                const id = `task_${Date.now()}`;
+                await setDoc(doc(tasksCol(), id), {
+                    titel,
+                    frist,
+                    beschreibung,
+                    bestaetigungen: {}
+                });
+                if (titleEl) titleEl.value = '';
+                if (deadlineEl) deadlineEl.value = '';
+                if (descEl) descEl.value = '';
+                showToast("Aufgabe veröffentlicht!");
+            } catch (e) {
+                console.error(e);
+                showToast("Fehler beim Anlegen der Aufgabe.", true);
+            }
+        };
+
+        window.deleteTask = async function(taskId) {
+            try {
+                await deleteDoc(doc(tasksCol(), taskId));
+                showToast("Aufgabe gelöscht.");
+            } catch (e) {
+                console.error(e);
+                showToast("Fehler beim Löschen der Aufgabe.", true);
+            }
+        };
+        
         window.confirmUserTask = async function(taskId) {
             const g = gardens.find(x => x.id === selectedGardenId);
             const t = tasks.find(x => x.id === taskId);
