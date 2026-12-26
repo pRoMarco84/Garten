@@ -1313,8 +1313,18 @@
             const waterLossCost = waterLossM3 * Number(settings.wasserPreisProM3 || 0);
             const powerLossCost = powerLossKwh * Number(settings.stromPreisProKwh || 0);
 
-            const total = waterCost + waterBase + waterLossCost + powerCost + powerBase + powerLossCost;
-            return { waterDiff, waterCost, waterBase, waterLossM3, waterLossCost, powerDiff, powerCost, powerBase, powerLossKwh, powerLossCost, total };
+            const wRate = Number(settings.wasserMwstProzent ?? settings.mwstProzent ?? 19);
+            const pRate = Number(settings.stromMwstProzent ?? settings.mwstProzent ?? 19);
+            const waterNet = waterCost + waterBase + waterLossCost;
+            const waterTax = waterNet * (wRate / 100);
+            const waterGross = waterNet + waterTax;
+
+            const powerNet = powerCost + powerBase + powerLossCost;
+            const powerTax = powerNet * (pRate / 100);
+            const powerGross = powerNet + powerTax;
+
+            const total = waterGross + powerGross;
+            return { waterDiff, waterCost, waterBase, waterLossM3, waterLossCost, waterNet, waterTax, waterGross, powerDiff, powerCost, powerBase, powerLossKwh, powerLossCost, powerNet, powerTax, powerGross, total };
         }
 
         function renderAdminOverview() {
@@ -1476,8 +1486,8 @@ const activeGardens = gardens.filter(x => !x.inaktiv);
                 const b = calcGardenBill(g);
                 const rowClass = g.inaktiv ? 'bg-slate-50 opacity-60' : 'hover:bg-sage-50/70';
                 const inactiveBadge = g.inaktiv ? '<span class="ml-1.5 px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 text-[10px] font-semibold">Inaktiv</span>' : '';
-                const wSum = b.waterCost + b.waterBase + b.waterLossCost;
-                const pSum = b.powerCost + b.powerBase + b.powerLossCost;
+                const wSum = b.waterGross ?? (b.waterCost + b.waterBase + b.waterLossCost);
+                const pSum = b.powerGross ?? (b.powerCost + b.powerBase + b.powerLossCost);
                 const wStatus = g.zahlungStatusWasser || g.zahlungStatus || 'offen';
                 const pStatus = g.zahlungStatusStrom || g.zahlungStatus || 'offen';
 
@@ -1620,36 +1630,40 @@ const activeGardens = gardens.filter(x => !x.inaktiv);
             const powerReleased = !!(settings.stromFreigegeben ?? settings.abrechnungFreigegeben);
             const anyReleased = (g.hatWasser && waterReleased) || (g.hatStrom && powerReleased);
 
-            const wSum = b.waterCost + b.waterBase + b.waterLossCost;
-            const pSum = b.powerCost + b.powerBase + b.powerLossCost;
-            const visibleTotal = (g.hatWasser && waterReleased ? wSum : 0) + (g.hatStrom && powerReleased ? pSum : 0);
+            const wRate = Number(settings.wasserMwstProzent ?? settings.mwstProzent ?? 19);
+            const pRate = Number(settings.stromMwstProzent ?? settings.mwstProzent ?? 19);
+            const wNet = b.waterNet ?? (b.waterCost + b.waterBase + b.waterLossCost);
+            const wTax = b.waterTax ?? (wNet * (wRate / 100));
+            const wGross = b.waterGross ?? (wNet + wTax);
+            const pNet = b.powerNet ?? (b.powerCost + b.powerBase + b.powerLossCost);
+            const pTax = b.powerTax ?? (pNet * (pRate / 100));
+            const pGross = b.powerGross ?? (pNet + pTax);
+
+            const visibleNet = (g.hatWasser && waterReleased ? wNet : 0) + (g.hatStrom && powerReleased ? pNet : 0);
+            const visibleTax = (g.hatWasser && waterReleased ? wTax : 0) + (g.hatStrom && powerReleased ? pTax : 0);
+            const visibleGross = (g.hatWasser && waterReleased ? wGross : 0) + (g.hatStrom && powerReleased ? pGross : 0);
 
             document.getElementById('billWaterM3').textContent = fmtNum(b.waterDiff, 2);
             document.getElementById('billWaterPrice').textContent = fmtNum(settings.wasserPreisProM3, 2);
             document.getElementById('billWaterCost').textContent = fmtEur(b.waterCost);
             document.getElementById('billWaterBase').textContent = fmtEur(b.waterBase);
             const billWaterTotalEl = document.getElementById('billWaterTotal');
-            if (billWaterTotalEl) billWaterTotalEl.textContent = fmtEur(wSum);
+            if (billWaterTotalEl) billWaterTotalEl.textContent = fmtEur(wGross);
             const billPowerTotalEl = document.getElementById('billPowerTotal');
-            if (billPowerTotalEl) billPowerTotalEl.textContent = fmtEur(pSum);
-            document.getElementById('billTotal').textContent = fmtEur(visibleTotal);
-            const wRate = Number(settings.wasserMwstProzent ?? settings.mwstProzent ?? 19);
-            const pRate = Number(settings.stromMwstProzent ?? settings.mwstProzent ?? 19);
-            const wNet = (g.hatWasser && waterReleased ? wSum : 0) / (1 + wRate / 100);
-            const pNet = (g.hatStrom && powerReleased ? pSum : 0) / (1 + pRate / 100);
-            const taxAmount = ((g.hatWasser && waterReleased ? wSum : 0) - wNet) + ((g.hatStrom && powerReleased ? pSum : 0) - pNet);
-            const netAmount = wNet + pNet;
-   const billTotalEl = document.getElementById('billTotal');
-   if (billTotalEl && billTotalEl.parentElement) {
-       let taxLine = document.getElementById('billTaxInfo');
-       if (!taxLine) {
-           taxLine = document.createElement('div');
-           taxLine.id = 'billTaxInfo';
-           taxLine.className = 'flex justify-between text-xs text-slate-500 pt-1';
-           billTotalEl.parentElement.insertAdjacentElement('afterend', taxLine);
-       }
-       taxLine.innerHTML = `<span>Enth. MwSt. (W ${fmtNum(wRate, 1)}% / S ${fmtNum(pRate, 1)}%)</span><span>${fmtEur(taxAmount)} (Netto: ${fmtEur(netAmount)})</span>`;
-   }
+            if (billPowerTotalEl) billPowerTotalEl.textContent = fmtEur(pGross);
+            document.getElementById('billTotal').textContent = fmtEur(visibleGross);
+
+            const billTotalEl = document.getElementById('billTotal');
+            if (billTotalEl && billTotalEl.parentElement) {
+                let taxLine = document.getElementById('billTaxInfo');
+                if (!taxLine) {
+                    taxLine = document.createElement('div');
+                    taxLine.id = 'billTaxInfo';
+                    taxLine.className = 'flex justify-between text-xs text-slate-500 pt-1';
+                    billTotalEl.parentElement.insertAdjacentElement('afterend', taxLine);
+                }
+                taxLine.innerHTML = `<span>Netto: ${fmtEur(visibleNet)} + MwSt. (W ${fmtNum(wRate, 1)}% / S ${fmtNum(pRate, 1)}%)</span><span>${fmtEur(visibleTax)}</span>`;
+            }
         
         document.getElementById('inputContactName').value = g.name || '';
             document.getElementById('inputContactAddress').value = g.anschrift || '';
@@ -2409,23 +2423,33 @@ const activeGardens = gardens.filter(x => !x.inaktiv);
             }
 
             pdf.line(14, y, 196, y); y += 8;
-            const wSumPdf = (includeWater && d.hatWasser) ? ((d.waterCost || 0) + (d.waterBase || 0) + (d.waterLossCost || 0)) : 0;
-            const pSumPdf = (includePower && d.hatStrom) ? ((d.powerCost || 0) + (d.powerBase || 0) + (d.powerLossCost || 0)) : 0;
-            const pdfTotal = wSumPdf + pSumPdf;
-            pdf.setFontSize(13);
-            pdf.text('Gesamtbetrag:', 14, y);
-            pdf.text(fmtEur(pdfTotal), 196, y, { align: 'right' }); y += 6;
-
             const wRate = Number(s.wasserMwstProzent ?? s.mwstProzent ?? 19);
             const pRate = Number(s.stromMwstProzent ?? s.mwstProzent ?? 19);
-            const wNet = wSumPdf / (1 + wRate / 100);
-            const pNet = pSumPdf / (1 + pRate / 100);
-            const taxAmount = (wSumPdf - wNet) + (pSumPdf - pNet);
-            const netAmount = wNet + pNet;
-            pdf.setFontSize(9);
-            pdf.setTextColor(90);
-            pdf.text(`Enth. MwSt. (W ${fmtNum(wRate, 1)}% / S ${fmtNum(pRate, 1)}%): ${fmtEur(taxAmount)} (Netto: ${fmtEur(netAmount)})`, 14, y);
-            y += 8;
+            const wNetPdf = (includeWater && d.hatWasser) ? (d.waterNet ?? ((d.waterCost || 0) + (d.waterBase || 0) + (d.waterLossCost || 0))) : 0;
+            const pNetPdf = (includePower && d.hatStrom) ? (d.powerNet ?? ((d.powerCost || 0) + (d.powerBase || 0) + (d.powerLossCost || 0))) : 0;
+            const wTaxPdf = (includeWater && d.hatWasser) ? (d.waterTax ?? (wNetPdf * (wRate / 100))) : 0;
+            const pTaxPdf = (includePower && d.hatStrom) ? (d.powerTax ?? (pNetPdf * (pRate / 100))) : 0;
+
+            const netAmount = wNetPdf + pNetPdf;
+            const taxAmount = wTaxPdf + pTaxPdf;
+            const pdfTotal = netAmount + taxAmount;
+
+            pdf.setFontSize(10);
+            pdf.setTextColor(70);
+            pdf.text('Zwischensumme (Netto):', 14, y);
+            pdf.text(fmtEur(netAmount), 196, y, { align: 'right' }); y += 5;
+            const taxLabel = mode === 'wasser'
+                ? `zzgl. ${fmtNum(wRate, 1)}% MwSt.:`
+                : mode === 'strom'
+                    ? `zzgl. ${fmtNum(pRate, 1)}% MwSt.:`
+                    : `zzgl. MwSt. (W ${fmtNum(wRate, 1)}% / S ${fmtNum(pRate, 1)}%):`;
+            pdf.text(taxLabel, 14, y);
+            pdf.text(fmtEur(taxAmount), 196, y, { align: 'right' }); y += 7;
+
+            pdf.setTextColor(0);
+            pdf.setFontSize(13);
+            pdf.text('Gesamtbetrag (Brutto):', 14, y);
+            pdf.text(fmtEur(pdfTotal), 196, y, { align: 'right' }); y += 8;
 
             pdf.setFontSize(10);
             pdf.setTextColor(70);
