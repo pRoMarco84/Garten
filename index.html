@@ -300,8 +300,7 @@
                         <span>Die Jahresabrechnung, der PDF-Download und die Zahlungsmeldung werden freigeschaltet, sobald die Abrechnung vom Verwalter freigegeben wurde.</span>
                     </div>
 
-                    <!-- Nur sichtbar, wenn vom Admin freigegeben -->
-                    <div id="userBillingContent" class="hidden space-y-4">
+<div id="userBillingContent" class="hidden space-y-4">
                     <div class="bg-sage-50 rounded-xl p-4 space-y-2 text-sm">
                         <div id="billWaterRow" class="space-y-1">
                             <div class="flex justify-between text-slate-600">
@@ -316,8 +315,16 @@
                                 <span>Anteiliger Verlust / Differenz (<span id="billWaterLossM3">0</span> m³)</span>
                                 <span class="font-medium text-slate-800" id="billWaterLossCost">0,00 €</span>
                             </div>
+                            <div class="flex justify-between font-bold text-blue-900 pt-1 border-t border-blue-200/70">
+                                <span>Summe Wasser</span>
+                                <span id="billWaterTotal">0,00 €</span>
+                            </div>
+                            <button id="btnPdfWater" type="button" onclick="downloadInvoicePDF('wasser')" class="mt-2 w-full bg-blue-700 hover:bg-blue-800 text-white font-semibold py-2 rounded-xl transition flex items-center justify-center gap-2 text-xs">
+                                <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
+                                Wasser-Rechnung als PDF
+                            </button>
                         </div>
-                        <div id="billPowerRow" class="space-y-1 pt-2 border-t border-sage-200 hidden">
+                        <div id="billPowerRow" class="space-y-1 pt-3 border-t border-sage-200 hidden">
                             <div class="flex justify-between text-slate-600">
                                 <span>Stromverbrauch (<span id="billPowerKwh">0</span> kWh × <span id="billPowerPrice">0,00</span> €)</span>
                                 <span class="font-medium text-slate-800" id="billPowerCost">0,00 €</span>
@@ -330,18 +337,26 @@
                                 <span>Anteiliger Verlust / Differenz (<span id="billPowerLossKwh">0</span> kWh)</span>
                                 <span class="font-medium text-slate-800" id="billPowerLossCost">0,00 €</span>
                             </div>
+                            <div class="flex justify-between font-bold text-amber-900 pt-1 border-t border-amber-200/70">
+                                <span>Summe Strom</span>
+                                <span id="billPowerTotal">0,00 €</span>
+                            </div>
+                            <button id="btnPdfPower" type="button" onclick="downloadInvoicePDF('strom')" class="mt-2 w-full bg-amber-600 hover:bg-amber-700 text-white font-semibold py-2 rounded-xl transition flex items-center justify-center gap-2 text-xs">
+                                <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
+                                Strom-Rechnung als PDF
+                            </button>
                         </div>
                         <div class="flex justify-between items-center pt-3 border-t border-sage-300 text-base font-bold text-sage-900">
-                            <span>Gesamtbetrag</span>
+                            <span>Gesamtbetrag (freigegeben)</span>
                             <span id="billTotal" class="text-lg">0,00 €</span>
                         </div>
                     </div>
 
-                    <!-- PDF Download für Nutzer (nur wenn vom Admin freigegeben) -->
+                    <!-- Gesamt-PDF Download für Nutzer -->
                     <div id="userPdfReleasedBox">
-                        <button onclick="downloadInvoicePDF()" class="w-full bg-sage-800 hover:bg-sage-900 active:scale-[0.99] text-white font-semibold py-2.5 rounded-xl shadow-sm transition flex items-center justify-center gap-2 text-sm">
+                        <button onclick="downloadInvoicePDF('gesamt')" class="w-full bg-sage-800 hover:bg-sage-900 active:scale-[0.99] text-white font-semibold py-2.5 rounded-xl shadow-sm transition flex items-center justify-center gap-2 text-sm">
                             <i data-lucide="file-down" class="w-4 h-4"></i>
-                            Rechnung als PDF herunterladen
+                            Gesamt-Rechnung als PDF herunterladen
                         </button>
                     </div>
                     
@@ -428,9 +443,13 @@
                     <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
                     Übersicht & Ampel
                 </button>
-                <button onclick="switchAdminTab('billing')" data-tab="billing" class="admin-tab-btn whitespace-nowrap px-4 py-2 rounded-xl text-sm font-semibold bg-white text-sage-700 border border-sage-200 hover:bg-sage-50 flex items-center gap-2 transition">
-                    <i data-lucide="calculator" class="w-4 h-4"></i>
-                    Abrechnungs-Rechner
+                <button onclick="switchAdminTab('billingWater')" data-tab="billingWater" class="admin-tab-btn whitespace-nowrap px-4 py-2 rounded-xl text-sm font-semibold bg-white text-blue-700 border border-blue-200 hover:bg-blue-50 flex items-center gap-2 transition">
+                    <i data-lucide="droplets" class="w-4 h-4"></i>
+                    Rechner Wasser
+                </button>
+                <button onclick="switchAdminTab('billingPower')" data-tab="billingPower" class="admin-tab-btn whitespace-nowrap px-4 py-2 rounded-xl text-sm font-semibold bg-white text-amber-700 border border-amber-200 hover:bg-amber-50 flex items-center gap-2 transition">
+                    <i data-lucide="zap" class="w-4 h-4"></i>
+                    Rechner Strom
                 </button>
                 <button onclick="switchAdminTab('tasks')" data-tab="tasks" class="admin-tab-btn whitespace-nowrap px-4 py-2 rounded-xl text-sm font-semibold bg-white text-sage-700 border border-sage-200 hover:bg-sage-50 flex items-center gap-2 transition">
                     <i data-lucide="calendar" class="w-4 h-4"></i>
@@ -495,13 +514,13 @@
                 </div>
             </div>
 
-            <!-- ADMIN TAB 2: Abrechnungs-Rechner -->
+            <!-- ADMIN TAB 2: Abrechnungs-Rechner (Wasser & Strom getrennt) -->
             <div id="adminTabBilling" class="hidden space-y-6">
                 <div class="bg-white rounded-2xl p-5 shadow-sm border border-sage-200 space-y-5">
                     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-sage-100 pb-3">
                         <div>
-                            <h2 class="font-bold text-sage-900 text-lg">Abrechnungs-Einstellungen</h2>
-                            <p class="text-xs text-slate-500">Grundgebühren (und optional Leitungsverluste) werden gleichmäßig auf alle aktiven Nutzer aufgeteilt.</p>
+                            <h2 id="billingTabHeading" class="font-bold text-sage-900 text-lg">Abrechnungs-Einstellungen</h2>
+                            <p class="text-xs text-slate-500">Wasser und Strom können jetzt unabhängig voneinander berechnet, gespeichert und für die Nutzer freigegeben werden.</p>
                         </div>
                         <div class="flex items-center gap-2">
                             <label class="text-xs font-medium text-slate-600">Periode:</label>
@@ -509,28 +528,46 @@
                         </div>
                     </div>
 
-                    <!-- Freigabe & Verlust-Umlage Schalter -->
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3 bg-sage-50 p-4 rounded-xl border border-sage-200">
-                        <label class="flex items-start gap-3 cursor-pointer">
-                            <input type="checkbox" id="setUmlageVerlust" onchange="updateBillingCalcPreview()" class="mt-0.5 w-4 h-4 text-sage-600 rounded">
-                            <div>
-                                <span class="block text-sm font-semibold text-sage-900">Verlust-/Differenz-Umlage aktivieren</span>
-                                <span class="block text-xs text-slate-500">Differenz zwischen Hauptzähler und Summe der Unterzähler fair durch alle Nutzer teilen.</span>
-                            </div>
-                        </label>
-                        <label class="flex items-start gap-3 cursor-pointer">
-                            <input type="checkbox" id="setAbrechnungFreigegeben" class="mt-0.5 w-4 h-4 text-emerald-600 rounded">
-                            <div>
-                                <span class="block text-sm font-semibold text-emerald-900">Abrechnung für Nutzer freigeben (PDF)</span>
-                                <span class="block text-xs text-slate-500">Erst aktivieren, wenn die Stadtwerke-Preise &amp; Stände komplett sind.</span>
-                            </div>
-                        </label>
+                    <!-- Getrennte Freigabe- & Verlust-Umlage-Schalter -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div id="billingSwitchesWater" class="bg-blue-50/70 p-4 rounded-xl border border-blue-200 space-y-3">
+                            <label class="flex items-start gap-3 cursor-pointer">
+                                <input type="checkbox" id="setWaterLossActive" onchange="updateBillingCalcPreview()" class="mt-0.5 w-4 h-4 text-blue-600 rounded">
+                                <div>
+                                    <span class="block text-sm font-semibold text-blue-900">Verlust-/Differenz-Umlage Wasser</span>
+                                    <span class="block text-xs text-slate-500">Differenz Hauptzähler zu Unterzählern fair auf Wasser-Nutzer teilen.</span>
+                                </div>
+                            </label>
+                            <label class="flex items-start gap-3 cursor-pointer">
+                                <input type="checkbox" id="setWaterReleased" class="mt-0.5 w-4 h-4 text-emerald-600 rounded">
+                                <div>
+                                    <span class="block text-sm font-semibold text-emerald-900">Wasser-Abrechnung freigeben (PDF)</span>
+                                    <span class="block text-xs text-slate-500">Schaltet nur die Wasser-Rechnung für die Nutzer frei.</span>
+                                </div>
+                            </label>
+                        </div>
+                        <div id="billingSwitchesPower" class="bg-amber-50/70 p-4 rounded-xl border border-amber-200 space-y-3">
+                            <label class="flex items-start gap-3 cursor-pointer">
+                                <input type="checkbox" id="setPowerLossActive" onchange="updateBillingCalcPreview()" class="mt-0.5 w-4 h-4 text-amber-600 rounded">
+                                <div>
+                                    <span class="block text-sm font-semibold text-amber-900">Verlust-/Differenz-Umlage Strom</span>
+                                    <span class="block text-xs text-slate-500">Differenz Hauptzähler zu Unterzählern fair auf Strom-Nutzer teilen.</span>
+                                </div>
+                            </label>
+                            <label class="flex items-start gap-3 cursor-pointer">
+                                <input type="checkbox" id="setPowerReleased" class="mt-0.5 w-4 h-4 text-emerald-600 rounded">
+                                <div>
+                                    <span class="block text-sm font-semibold text-emerald-900">Strom-Abrechnung freigeben (PDF)</span>
+                                    <span class="block text-xs text-slate-500">Schaltet nur die Strom-Rechnung für die Nutzer frei.</span>
+                                </div>
+                            </label>
+                        </div>
                     </div>
 
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="grid grid-cols-1 gap-6">
                         
                         <!-- Wasser Block -->
-                        <div class="bg-blue-50/50 p-4 rounded-xl border border-blue-100 space-y-3">
+                        <div id="billingCardWater" class="bg-blue-50/50 p-4 rounded-xl border border-blue-100 space-y-3">
                             <h3 class="font-bold text-blue-900 flex items-center gap-2">
                                 <i data-lucide="droplets" class="w-4 h-4 text-blue-600"></i>
                                 Wasser (<span id="calcWaterUsers">14</span> Nutzer)
@@ -576,8 +613,8 @@
                             </div>
                         </div>
 
-                        <!-- Strom Block -->
-                        <div class="bg-amber-50/50 p-4 rounded-xl border border-amber-100 space-y-3">
+                            <!-- Strom Block -->
+                            <div id="billingCardPower" class="bg-amber-50/50 p-4 rounded-xl border border-amber-100 space-y-3">        
                             <h3 class="font-bold text-amber-900 flex items-center gap-2">
                                 <i data-lucide="zap" class="w-4 h-4 text-amber-500"></i>
                                 Strom (<span id="calcPowerUsers">10</span> Nutzer)
@@ -656,18 +693,22 @@
                     </div>
 
                    <div class="flex justify-end pt-2">
-                        <div class="flex flex-wrap gap-2">
+                     <div class="flex flex-wrap gap-2">
                             <button onclick="archiveCurrentYear()" class="bg-amber-600 hover:bg-amber-700 text-white font-semibold px-5 py-2.5 rounded-xl shadow-sm transition flex items-center gap-2 text-sm">
                                 <i data-lucide="archive" class="w-4 h-4"></i>
                                 Jahr abschließen &amp; neues Jahr starten
                             </button>
-                            <button type="button" onclick="window.open('https://wa.me/?text=' + encodeURIComponent('📄 Die Garten-Abrechnung ' + (settings.periode || '2026') + ' ist jetzt im Portal freigegeben!\nHier kannst du sie herunterladen und deine Zahlung melden: ' + window.location.href), '_blank')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-5 py-2.5 rounded-xl shadow-sm transition flex items-center gap-2 text-sm">
+                            <button id="btnShareWater" type="button" onclick="window.open('https://wa.me/?text=' + encodeURIComponent('💧 Die Wasser-Abrechnung ' + (settings.periode || '2026') + ' ist jetzt im Portal freigegeben!\nHier kannst du sie herunterladen und deine Zahlung melden: ' + window.location.href), '_blank')" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-5 py-2.5 rounded-xl shadow-sm transition flex items-center gap-2 text-sm">
                                 <i data-lucide="share-2" class="w-4 h-4"></i>
-                                Abrechnung per WhatsApp teilen
+                                Wasser per WhatsApp teilen
+                            </button>
+                            <button id="btnSharePower" type="button" onclick="window.open('https://wa.me/?text=' + encodeURIComponent('⚡ Die Strom-Abrechnung ' + (settings.periode || '2026') + ' ist jetzt im Portal freigegeben!\nHier kannst du sie herunterladen und deine Zahlung melden: ' + window.location.href), '_blank')" class="bg-amber-600 hover:bg-amber-700 text-white font-semibold px-5 py-2.5 rounded-xl shadow-sm transition flex items-center gap-2 text-sm">
+                                <i data-lucide="share-2" class="w-4 h-4"></i>
+                                Strom per WhatsApp teilen
                             </button>
                             <button onclick="saveBillingSettings()" class="bg-sage-600 hover:bg-sage-700 text-white font-semibold px-6 py-2.5 rounded-xl shadow-sm transition flex items-center gap-2">
                                 <i data-lucide="save" class="w-4 h-4"></i>
-                                Abrechnungseinstellungen speichern
+                                Einstellungen speichern
                             </button>
                         </div>
                     </div>
@@ -1000,7 +1041,11 @@
             periode: '2026',
             adminPasswort: 'admin123',
             abrechnungFreigegeben: false,
+            wasserFreigegeben: false,
+            stromFreigegeben: false,
             umlageVerlustAktiv: true,
+            wasserVerlustAktiv: true,
+            stromVerlustAktiv: true,
             verwalterName: 'Garten-Verwaltung (Privatgemeinschaft)',
             verwalterAdresse: 'Gartenweg 1, 04509 Delitzsch',
             verwalterIban: 'DE00 0000 0000 0000 0000 00',
@@ -1246,8 +1291,10 @@
             const waterBase = g.hatWasser ? (Number(settings.wasserGrundgebuehr || 0) / waterUsers) / waterShares : 0;
             const powerBase = g.hatStrom ? (Number(settings.stromGrundgebuehr || 0) / powerUsers) / powerShares : 0;
 
-            const totalWaterLossM3 = settings.umlageVerlustAktiv ? Math.max(0, Number(settings.wasserHauptVerbrauch || 0) - waterSubSum) : 0;
-            const totalPowerLossKwh = settings.umlageVerlustAktiv ? Math.max(0, Number(settings.stromHauptVerbrauch || 0) - powerSubSum) : 0;
+            const wLossOn = settings.wasserVerlustAktiv ?? settings.umlageVerlustAktiv ?? true;
+            const pLossOn = settings.stromVerlustAktiv ?? settings.umlageVerlustAktiv ?? true;
+            const totalWaterLossM3 = wLossOn ? Math.max(0, Number(settings.wasserHauptVerbrauch || 0) - waterSubSum) : 0;
+            const totalPowerLossKwh = pLossOn ? Math.max(0, Number(settings.stromHauptVerbrauch || 0) - powerSubSum) : 0;
             const waterLossM3 = g.hatWasser ? (totalWaterLossM3 / waterUsers) / waterShares : 0;
             const powerLossKwh = g.hatStrom ? (totalPowerLossKwh / powerUsers) / powerShares : 0;
             const waterLossCost = waterLossM3 * Number(settings.wasserPreisProM3 || 0);
@@ -1458,10 +1505,14 @@ const remBox = document.getElementById('adminReminderBoxes');
             setVal('setVerwalterIban', settings.verwalterIban || '');
             setVal('setVerwalterPaypal', settings.verwalterPaypal || '');
             setVal('setZahlungsziel', settings.zahlungsziel || '');
-            const c1 = document.getElementById('setUmlageVerlust');
-            if (c1) c1.checked = !!settings.umlageVerlustAktiv;
-            const c2 = document.getElementById('setAbrechnungFreigegeben');
-            if (c2) c2.checked = !!settings.abrechnungFreigegeben;
+            const c1 = document.getElementById('setWaterLossActive');
+            if (c1) c1.checked = !!(settings.wasserVerlustAktiv ?? settings.umlageVerlustAktiv);
+            const c2 = document.getElementById('setPowerLossActive');
+            if (c2) c2.checked = !!(settings.stromVerlustAktiv ?? settings.umlageVerlustAktiv);
+            const r1 = document.getElementById('setWaterReleased');
+            if (r1) r1.checked = !!(settings.wasserFreigegeben ?? settings.abrechnungFreigegeben);
+            const r2 = document.getElementById('setPowerReleased');
+            if (r2) r2.checked = !!(settings.stromFreigegeben ?? settings.abrechnungFreigegeben);
             const wEl = document.getElementById('calcWaterUsers');
             if (wEl) wEl.textContent = gardens.filter(g => g.hatWasser).length;
             if (typeof updateBillingCalcPreview === 'function') updateBillingCalcPreview();
@@ -2032,9 +2083,26 @@ const remBox = document.getElementById('adminReminderBoxes');
         // UI HELFER (Tabs, Modals)
         // ===================================================================
         window.switchAdminTab = function(tab) {
-            ['overview', 'billing', 'tasks', 'manage'].forEach(t => {
-                document.getElementById('adminTab' + t.charAt(0).toUpperCase() + t.slice(1)).classList.toggle('hidden', t !== tab);
-            });
+            const isBillingWater = tab === 'billingWater';
+            const isBillingPower = tab === 'billingPower';
+            const isAnyBilling = isBillingWater || isBillingPower;
+
+            document.getElementById('adminTabOverview').classList.toggle('hidden', tab !== 'overview');
+            document.getElementById('adminTabBilling').classList.toggle('hidden', !isAnyBilling);
+            document.getElementById('adminTabTasks').classList.toggle('hidden', tab !== 'tasks');
+            document.getElementById('adminTabManage').classList.toggle('hidden', tab !== 'manage');
+
+            if (isAnyBilling) {
+                const heading = document.getElementById('billingTabHeading');
+                if (heading) heading.textContent = isBillingWater ? 'Abrechnungs-Rechner: Wasser' : 'Abrechnungs-Rechner: Strom';
+                document.getElementById('billingSwitchesWater')?.classList.toggle('hidden', !isBillingWater);
+                document.getElementById('billingCardWater')?.classList.toggle('hidden', !isBillingWater);
+                document.getElementById('btnShareWater')?.classList.toggle('hidden', !isBillingWater);
+                document.getElementById('billingSwitchesPower')?.classList.toggle('hidden', !isBillingPower);
+                document.getElementById('billingCardPower')?.classList.toggle('hidden', !isBillingPower);
+                document.getElementById('btnSharePower')?.classList.toggle('hidden', !isBillingPower);
+            }
+
             document.querySelectorAll('.admin-tab-btn').forEach(btn => {
                 const active = btn.dataset.tab === tab;
                 btn.className = active
@@ -2131,8 +2199,12 @@ const remBox = document.getElementById('adminReminderBoxes');
                     periode: String(getVal('setPeriode')).trim() || '2024',
                     wasserMwstProzent: getVal('setWaterTaxRate') !== '' ? getNum('setWaterTaxRate') : 19,
    stromMwstProzent: getVal('setPowerTaxRate') !== '' ? getNum('setPowerTaxRate') : 19,
-                    umlageVerlustAktiv: !!document.getElementById('setUmlageVerlust')?.checked,
-                    abrechnungFreigegeben: !!document.getElementById('setAbrechnungFreigegeben')?.checked,
+                    wasserVerlustAktiv: !!document.getElementById('setWaterLossActive')?.checked,
+                    stromVerlustAktiv: !!document.getElementById('setPowerLossActive')?.checked,
+                    umlageVerlustAktiv: !!document.getElementById('setWaterLossActive')?.checked || !!document.getElementById('setPowerLossActive')?.checked,
+                    wasserFreigegeben: !!document.getElementById('setWaterReleased')?.checked,
+                    stromFreigegeben: !!document.getElementById('setPowerReleased')?.checked,
+                    abrechnungFreigegeben: !!document.getElementById('setWaterReleased')?.checked && !!document.getElementById('setPowerReleased')?.checked,
                     wasserHauptAlt: getVal('setWaterMainAlt') !== '' ? getNum('setWaterMainAlt') : null,
                     wasserHauptNeu: getVal('setWaterMainNew') !== '' ? getNum('setWaterMainNew') : null,
                     stromHauptAlt: getVal('setPowerMainAlt') !== '' ? getNum('setPowerMainAlt') : null,
@@ -2157,12 +2229,16 @@ const remBox = document.getElementById('adminReminderBoxes');
                 showToast("Fehler beim Speichern.", true);
             }
         };
-        window.downloadInvoicePDF = function() {
+        window.downloadInvoicePDF = function(mode = 'gesamt') {
             if (!window.jspdf || !window.jspdf.jsPDF) {
                 return showToast("PDF-Bibliothek konnte nicht geladen werden.", true);
             }
             const g = gardens.find(x => x.id === selectedGardenId);
             if (!g) return showToast("Kein Garten ausgewählt.", true);
+
+            const includeWater = mode === 'wasser' || mode === 'gesamt';
+            const includePower = mode === 'strom' || mode === 'gesamt';
+            const label = mode === 'wasser' ? 'Wasser-Abrechnung' : mode === 'strom' ? 'Strom-Abrechnung' : 'Abrechnung';
 
             const isArchive = selectedUserArchiveYear !== 'current';
             const arch = isArchive ? archives.find(a => a.id === selectedUserArchiveYear) : null;
@@ -2175,7 +2251,7 @@ const remBox = document.getElementById('adminReminderBoxes');
             let y = 20;
 
             pdf.setFontSize(18);
-            pdf.text(`Abrechnung ${periode}`, 14, y); y += 8;
+            pdf.text(`${label} ${periode}`, 14, y); y += 8;
             pdf.setFontSize(10);
             pdf.setTextColor(90);
             pdf.text(s.verwalterName || 'Garten-Verwaltung', 14, y); y += 5;
@@ -2192,7 +2268,7 @@ const remBox = document.getElementById('adminReminderBoxes');
             pdf.setDrawColor(200);
             pdf.line(14, y, 196, y); y += 8;
 
-            if (d.hatWasser) {
+            if (includeWater && d.hatWasser) {
                 pdf.setFontSize(11); pdf.text('Wasser', 14, y); y += 6;
                 pdf.setFontSize(10);
                 pdf.text(`Zählerstand: ${d.zaehlerAltWasser ?? 0} m³ -> ${d.zaehlerNeuWasser ?? '-'} m³ (Verbrauch: ${fmtNum(d.waterDiff, 2)} m³)`, 18, y); y += 5;
@@ -2207,7 +2283,7 @@ const remBox = document.getElementById('adminReminderBoxes');
                 y += 4;
             }
 
-            if (d.hatStrom) {
+            if (includePower && d.hatStrom) {
                 pdf.setFontSize(11); pdf.text('Strom', 14, y); y += 6;
                 pdf.setFontSize(10);
                 pdf.text(`Zählerstand: ${d.zaehlerAltStrom ?? 0} kWh -> ${d.zaehlerNeuStrom ?? '-'} kWh (Verbrauch: ${fmtNum(d.powerDiff, 1)} kWh)`, 18, y); y += 5;
@@ -2223,21 +2299,23 @@ const remBox = document.getElementById('adminReminderBoxes');
             }
 
             pdf.line(14, y, 196, y); y += 8;
+            const wSumPdf = (includeWater && d.hatWasser) ? ((d.waterCost || 0) + (d.waterBase || 0) + (d.waterLossCost || 0)) : 0;
+            const pSumPdf = (includePower && d.hatStrom) ? ((d.powerCost || 0) + (d.powerBase || 0) + (d.powerLossCost || 0)) : 0;
+            const pdfTotal = wSumPdf + pSumPdf;
             pdf.setFontSize(13);
             pdf.text('Gesamtbetrag:', 14, y);
-            pdf.text(fmtEur(d.total), 196, y, { align: 'right' }); y += 6;
-  const wRate = Number(s.wasserMwstProzent ?? s.mwstProzent ?? 19);
-   const pRate = Number(s.stromMwstProzent ?? s.mwstProzent ?? 19);
-   const wSum = (d.waterCost || 0) + (d.waterBase || 0) + (d.waterLossCost || 0);
-   const pSum = (d.powerCost || 0) + (d.powerBase || 0) + (d.powerLossCost || 0);
-   const wNet = wSum / (1 + wRate / 100);
-   const pNet = pSum / (1 + pRate / 100);
-   const taxAmount = (wSum - wNet) + (pSum - pNet);
-   const netAmount = wNet + pNet;
-   pdf.setFontSize(9);
-   pdf.setTextColor(90);
-   pdf.text(`Enth. MwSt. (W ${fmtNum(wRate, 1)}% / S ${fmtNum(pRate, 1)}%): ${fmtEur(taxAmount)} (Netto: ${fmtEur(netAmount)})`, 14, y);
-   y += 8;
+            pdf.text(fmtEur(pdfTotal), 196, y, { align: 'right' }); y += 6;
+
+            const wRate = Number(s.wasserMwstProzent ?? s.mwstProzent ?? 19);
+            const pRate = Number(s.stromMwstProzent ?? s.mwstProzent ?? 19);
+            const wNet = wSumPdf / (1 + wRate / 100);
+            const pNet = pSumPdf / (1 + pRate / 100);
+            const taxAmount = (wSumPdf - wNet) + (pSumPdf - pNet);
+            const netAmount = wNet + pNet;
+            pdf.setFontSize(9);
+            pdf.setTextColor(90);
+            pdf.text(`Enth. MwSt. (W ${fmtNum(wRate, 1)}% / S ${fmtNum(pRate, 1)}%): ${fmtEur(taxAmount)} (Netto: ${fmtEur(netAmount)})`, 14, y);
+            y += 8;
 
             pdf.setFontSize(10);
             pdf.setTextColor(70);
@@ -2250,7 +2328,7 @@ const remBox = document.getElementById('adminReminderBoxes');
                 pdf.text(`Status: Bezahlt${d.zahlungDatum ? ' am ' + d.zahlungDatum : ''}`, 14, y);
             }
 
-            pdf.save(`Rechnung_Garten_${d.gartenNr || g.gartenNr}_${periode}.pdf`);
+            pdf.save(`${mode === 'wasser' ? 'Wasser_' : mode === 'strom' ? 'Strom_' : ''}Rechnung_Garten_${d.gartenNr || g.gartenNr}_${periode}.pdf`);
             showToast("PDF-Rechnung wird heruntergeladen!");
         };
 
@@ -2325,7 +2403,8 @@ const remBox = document.getElementById('adminReminderBoxes');
             const activeGardens = gardens.filter(x => !x.inaktiv);
             const waterUsers = new Set(activeGardens.filter(x => x.hatWasser).map(x => String(x.gartenNr || '').trim())).size || 1;
             const powerUsers = new Set(activeGardens.filter(x => x.hatStrom).map(x => String(x.gartenNr || '').trim())).size || 1;
-            const umlage = !!document.getElementById('setUmlageVerlust')?.checked;
+            const wUmlage = !!document.getElementById('setWaterLossActive')?.checked;
+            const pUmlage = !!document.getElementById('setPowerLossActive')?.checked;
 
             // Wasser
             const wMain = Number(document.getElementById('setWaterMain')?.value || 0);
@@ -2336,7 +2415,7 @@ const remBox = document.getElementById('adminReminderBoxes');
                 return sum + Math.max(0, Number(x.zaehlerNeuWasser) - Number(x.zaehlerAltWasser || 0));
             }, 0);
             const wDiff = wMain - wSubSum;
-            const wLossPerUser = umlage && wDiff > 0 ? (wDiff / waterUsers) * wPrice : 0;
+            const wLossPerUser = wUmlage && wDiff > 0 ? (wDiff / waterUsers) * wPrice : 0;
 
             const setText = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
             setText('previewWaterBasePerUser', fmtEur(wBase / waterUsers));
@@ -2353,7 +2432,7 @@ const remBox = document.getElementById('adminReminderBoxes');
                 return sum + Math.max(0, Number(x.zaehlerNeuStrom) - Number(x.zaehlerAltStrom || 0));
             }, 0);
             const pDiff = pMain - pSubSum;
-            const pLossPerUser = umlage && pDiff > 0 ? (pDiff / powerUsers) * pPrice : 0;
+            const pLossPerUser = pUmlage && pDiff > 0 ? (pDiff / powerUsers) * pPrice : 0;
 
             setText('previewPowerBasePerUser', fmtEur(pBase / powerUsers));
             setText('previewPowerSubSum', `${fmtNum(pSubSum, 1)} kWh`);
