@@ -586,16 +586,20 @@
                                     <input type="number" step="0.1" id="setWaterMain" oninput="updateBillingCalcPreview()" class="w-full bg-blue-100/50 border border-blue-200 rounded-lg p-2 text-sm font-semibold text-blue-900">
                                 </div>
                                 <div>
-                                    <label class="block text-xs text-slate-600 mb-1">Gesamtkosten (€)</label>
-                                    <input type="number" step="0.01" id="setWaterTotalCost" oninput="updateBillingCalcPreview()" class="w-full bg-white border border-blue-200 rounded-lg p-2 text-sm">
+                                    <label class="block text-xs text-slate-600 mb-1">Preis pro m³ (€)</label>
+                                    <input type="number" step="0.001" id="setWaterPrice" oninput="autoCalcTotalCost('wasser')" class="w-full bg-white border border-blue-200 rounded-lg p-2 text-sm font-semibold text-blue-800">
                                 </div>
                                 <div>
                                     <label class="block text-xs text-slate-600 mb-1">Grundgebühr gesamt (€)</label>
                                     <input type="number" step="0.01" id="setWaterBase" oninput="updateBillingCalcPreview()" class="w-full bg-white border border-blue-200 rounded-lg p-2 text-sm">
                                 </div>
                                 <div>
-                                    <label class="block text-xs text-slate-600 mb-1">Preis pro m³ (€)</label>
-                                    <input type="number" step="0.001" id="setWaterPrice" oninput="autoCalcTotalCost('wasser')" class="w-full bg-white border border-blue-200 rounded-lg p-2 text-sm font-semibold text-blue-800">
+                                    <label class="block text-xs text-slate-600 mb-1">MwSt. Wasser (%)</label>
+                                    <input type="number" step="0.1" min="0" max="100" id="setWaterTaxRate" oninput="updateBillingCalcPreview()" class="w-full bg-white border border-blue-200 rounded-lg p-2 text-sm">
+                                </div>
+                                <div>
+                                    <label class="block text-xs text-slate-600 mb-1">Gesamtkosten (€)</label>
+                                    <input type="number" step="0.01" id="setWaterTotalCost" oninput="updateBillingCalcPreview()" class="w-full bg-white border border-blue-200 rounded-lg p-2 text-sm">
                                 </div>
                                 <div>
        <label class="block text-xs text-slate-600 mb-1">MwSt. Wasser (%)</label>
@@ -632,21 +636,21 @@
                                     <label class="block text-xs text-slate-600 mb-1">Verbrauch Hauptzähler (kWh) – automatisch oder manuell</label>
                                     <input type="number" step="0.1" id="setPowerMain" oninput="updateBillingCalcPreview()" class="w-full bg-amber-100/50 border border-amber-200 rounded-lg p-2 text-sm font-semibold text-amber-900">
                                 </div>
-                                <div>
+                             <div>
                                     <label class="block text-xs text-slate-600 mb-1">Preis pro kWh (€)</label>
                                     <input type="number" step="0.001" id="setPowerPrice" class="w-full bg-white border border-amber-200 rounded-lg p-2 text-sm font-semibold text-amber-800">
                                 </div>
                                 <div>
-       <label class="block text-xs text-slate-600 mb-1">MwSt. Strom (%)</label>
-       <input type="number" step="0.1" min="0" max="100" id="setPowerTaxRate" oninput="updateBillingCalcPreview()" class="w-full bg-white border border-amber-200 rounded-lg p-2 text-sm">
-   </div>
+                                    <label class="block text-xs text-slate-600 mb-1">Grundgebühr gesamt (€)</label>
+                                    <input type="number" step="0.01" id="setPowerBase" oninput="updateBillingCalcPreview()" class="w-full bg-white border border-amber-200 rounded-lg p-2 text-sm">
+                                </div>
+                                <div>
+                                    <label class="block text-xs text-slate-600 mb-1">MwSt. Strom (%)</label>
+                                    <input type="number" step="0.1" min="0" max="100" id="setPowerTaxRate" oninput="updateBillingCalcPreview()" class="w-full bg-white border border-amber-200 rounded-lg p-2 text-sm">
+                                </div>
                                 <div>
                                     <label class="block text-xs text-slate-600 mb-1">Gesamtkosten (€)</label>
                                     <input type="number" step="0.01" id="setPowerTotalCost" oninput="updateBillingCalcPreview()" class="w-full bg-white border border-amber-200 rounded-lg p-2 text-sm">
-                                </div>
-                                <div>
-                                    <label class="block text-xs text-slate-600 mb-1">Grundgebühr gesamt (€)</label>
-                                    <input type="number" step="0.01" id="setPowerBase" oninput="updateBillingCalcPreview()" class="w-full bg-white border border-amber-200 rounded-lg p-2 text-sm">
                                 </div>
                                 
                                                </div>
