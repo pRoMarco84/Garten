@@ -2713,6 +2713,22 @@
                 else if (typeof updateBillingCalcPreview === 'function') updateBillingCalcPreview();
             }
         };
+        window.changeAdminPassword = async function() {
+            const pwEl = document.getElementById('newAdminPassword');
+            const newPw = pwEl ? pwEl.value.trim() : '';
+            if (newPw.length < 4) {
+                return showToast("Das Passwort muss mindestens 4 Zeichen lang sein.", true);
+            }
+            try {
+                await updateDoc(settingsDocRef(), { adminPasswort: newPw });
+                settings.adminPasswort = newPw;
+                if (pwEl) pwEl.value = '';
+                showToast("Admin-Passwort geändert!");
+            } catch (e) {
+                console.error(e);
+                showToast("Fehler beim Speichern des Passworts.", true);
+            }
+        };
         initApp();
     </script>
 </body>
