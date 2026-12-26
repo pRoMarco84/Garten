@@ -446,16 +446,20 @@
 
             <!-- Admin Tabs Navigation -->
             <div class="flex overflow-x-auto no-scrollbar gap-2 pb-1">
-                <button onclick="switchAdminTab('overview')" data-tab="overview" class="admin-tab-btn whitespace-nowrap px-4 py-2 rounded-xl text-sm font-semibold bg-sage-600 text-white shadow-sm flex items-center gap-2 transition">
-                    <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
-                    Übersicht & Ampel
+                <button onclick="switchAdminTab('overviewWater')" data-tab="overviewWater" class="admin-tab-btn whitespace-nowrap px-4 py-2 rounded-xl text-sm font-semibold bg-blue-600 text-white shadow-sm flex items-center gap-2 transition">
+                    <i data-lucide="droplets" class="w-4 h-4"></i>
+                    Übersicht Wasser
                 </button>
                 <button onclick="switchAdminTab('billingWater')" data-tab="billingWater" class="admin-tab-btn whitespace-nowrap px-4 py-2 rounded-xl text-sm font-semibold bg-white text-blue-700 border border-blue-200 hover:bg-blue-50 flex items-center gap-2 transition">
-                    <i data-lucide="droplets" class="w-4 h-4"></i>
+                    <i data-lucide="calculator" class="w-4 h-4"></i>
                     Rechner Wasser
                 </button>
-                <button onclick="switchAdminTab('billingPower')" data-tab="billingPower" class="admin-tab-btn whitespace-nowrap px-4 py-2 rounded-xl text-sm font-semibold bg-white text-amber-700 border border-amber-200 hover:bg-amber-50 flex items-center gap-2 transition">
+                <button onclick="switchAdminTab('overviewPower')" data-tab="overviewPower" class="admin-tab-btn whitespace-nowrap px-4 py-2 rounded-xl text-sm font-semibold bg-white text-amber-700 border border-amber-200 hover:bg-amber-50 flex items-center gap-2 transition">
                     <i data-lucide="zap" class="w-4 h-4"></i>
+                    Übersicht Strom
+                </button>
+                <button onclick="switchAdminTab('billingPower')" data-tab="billingPower" class="admin-tab-btn whitespace-nowrap px-4 py-2 rounded-xl text-sm font-semibold bg-white text-amber-700 border border-amber-200 hover:bg-amber-50 flex items-center gap-2 transition">
+                    <i data-lucide="calculator" class="w-4 h-4"></i>
                     Rechner Strom
                 </button>
                 <button onclick="switchAdminTab('tasks')" data-tab="tasks" class="admin-tab-btn whitespace-nowrap px-4 py-2 rounded-xl text-sm font-semibold bg-white text-sage-700 border border-sage-200 hover:bg-sage-50 flex items-center gap-2 transition">
@@ -470,6 +474,14 @@
 
             <!-- ADMIN TAB 1: Übersicht & Status-Ampel -->
             <div id="adminTabOverview" class="space-y-4">
+                <!-- Banner: Aktives Medium & Abrechnungsjahr -->
+                <div id="overviewBanner" class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 rounded-2xl border bg-blue-50 border-blue-200 text-blue-900">
+                    <div class="flex items-center gap-2 font-bold text-sm sm:text-base">
+                        <span id="overviewBannerTitle">💧 Übersicht Wasser</span>
+                        <span id="overviewBannerYear" class="px-2.5 py-0.5 rounded-lg bg-white border border-blue-200 text-xs font-bold">Jahr 2024</span>
+                    </div>
+                    <span id="overviewBannerCount" class="text-xs font-medium opacity-80">0 Gärten</span>
+                </div>
                 <!-- KPI-Karten -->
                 <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
                     <div class="bg-white p-4 rounded-2xl border border-sage-200 shadow-sm">
@@ -617,10 +629,6 @@
                                     <label class="block text-xs text-slate-600 mb-1">Gesamtkosten (€)</label>
                                     <input type="number" step="0.01" id="setWaterTotalCost" oninput="updateBillingCalcPreview()" class="w-full bg-white border border-blue-200 rounded-lg p-2 text-sm">
                                 </div>
-                                <div>
-       <label class="block text-xs text-slate-600 mb-1">MwSt. Wasser (%)</label>
-       <input type="number" step="0.1" min="0" max="100" id="setWaterTaxRate" oninput="updateBillingCalcPreview()" class="w-full bg-white border border-blue-200 rounded-lg p-2 text-sm">
-   </div>
                             </div>
                             <button type="button" onclick="autoCalcUnitPrice('wasser')" class="text-xs font-medium text-blue-700 hover:underline">
                                 → Preis pro m³ automatisch aus (Gesamtkosten - Grundgebühr) / Hauptzähler berechnen
@@ -714,9 +722,13 @@
 
                    <div class="flex justify-end pt-2">
                      <div class="flex flex-wrap gap-2">
-                            <button onclick="archiveCurrentYear()" class="bg-amber-600 hover:bg-amber-700 text-white font-semibold px-5 py-2.5 rounded-xl shadow-sm transition flex items-center gap-2 text-sm">
+                            <button id="btnArchiveWater" type="button" onclick="archiveYear('wasser')" class="bg-blue-700 hover:bg-blue-800 text-white font-semibold px-5 py-2.5 rounded-xl shadow-sm transition flex items-center gap-2 text-sm">
                                 <i data-lucide="archive" class="w-4 h-4"></i>
-                                Jahr abschließen &amp; neues Jahr starten
+                                Wasser-Jahr abschließen &amp; neues starten
+                            </button>
+                            <button id="btnArchivePower" type="button" onclick="archiveYear('strom')" class="bg-amber-600 hover:bg-amber-700 text-white font-semibold px-5 py-2.5 rounded-xl shadow-sm transition flex items-center gap-2 text-sm">
+                                <i data-lucide="archive" class="w-4 h-4"></i>
+                                Strom-Jahr abschließen &amp; neues starten
                             </button>
                             <button id="btnShareWater" type="button" onclick="window.open('https://wa.me/?text=' + encodeURIComponent('💧 Die Wasser-Abrechnung ' + (settings.periode || '2026') + ' ist jetzt im Portal freigegeben!\nHier kannst du sie herunterladen und deine Zahlung melden: ' + window.location.href), '_blank')" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-5 py-2.5 rounded-xl shadow-sm transition flex items-center gap-2 text-sm">
                                 <i data-lucide="share-2" class="w-4 h-4"></i>
@@ -1099,6 +1111,7 @@
         // Aktuelle Sitzung: null | 'admin' | 'garden'
         let currentSessionRole = null;
         let selectedGardenId = '';
+        let currentOverviewMode = 'wasser'; // 'wasser' oder 'strom'
         let editTempWaterPhoto = '';
         let editTempPowerPhoto = '';
         let userTempWaterPhoto = '';
@@ -1351,7 +1364,27 @@
         function renderAdminOverview() {
             const tbody = document.getElementById('adminOverviewTableBody');
             if (!tbody) return;
-const activeGardens = gardens.filter(x => !x.inaktiv);
+            const isW = currentOverviewMode === 'wasser';
+            const activeYear = isW ? (settings.wasserPeriode || settings.periode || '2024') : (settings.stromPeriode || settings.periode || '2025');
+            const filteredGardens = gardens.filter(g => isW ? !!g.hatWasser : !!g.hatStrom);
+
+            const banner = document.getElementById('overviewBanner');
+            if (banner) {
+                banner.className = isW
+                    ? 'flex flex-wrap items-center justify-between gap-2 px-4 py-3 rounded-2xl border bg-blue-50 border-blue-200 text-blue-900'
+                    : 'flex flex-wrap items-center justify-between gap-2 px-4 py-3 rounded-2xl border bg-amber-50 border-amber-200 text-amber-900';
+                document.getElementById('overviewBannerTitle').textContent = isW ? '💧 Übersicht Wasser' : '⚡ Übersicht Strom';
+                const yrEl = document.getElementById('overviewBannerYear');
+                if (yrEl) {
+                    yrEl.textContent = `Jahr ${activeYear}`;
+                    yrEl.className = isW
+                        ? 'px-2.5 py-0.5 rounded-lg bg-white border border-blue-200 text-xs font-bold text-blue-800'
+                        : 'px-2.5 py-0.5 rounded-lg bg-white border border-amber-200 text-xs font-bold text-amber-800';
+                }
+                document.getElementById('overviewBannerCount').textContent = `${filteredGardens.length} Gärten mit ${isW ? 'Wasser' : 'Strom'}`;
+            }
+
+            const activeGardens = gardens.filter(x => !x.inaktiv);
             const waterUsers = activeGardens.filter(g => g.hatWasser).length;
             const powerUsers = activeGardens.filter(g => g.hatStrom).length;
 
@@ -1503,7 +1536,7 @@ const activeGardens = gardens.filter(x => !x.inaktiv);
                     ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 whitespace-nowrap">🟡 Gemeldet</span>'
                     : '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-red-100 text-red-800 whitespace-nowrap">🔴 Offen</span>';
 
-            tbody.innerHTML = gardens.map(g => {
+            tbody.innerHTML = filteredGardens.map(g => {
                 const b = calcGardenBill(g);
                 const rowClass = g.inaktiv ? 'bg-slate-50 opacity-60' : 'hover:bg-sage-50/70';
                 const inactiveBadge = g.inaktiv ? '<span class="ml-1.5 px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 text-[10px] font-semibold">Inaktiv</span>' : '';
@@ -2257,14 +2290,24 @@ const activeGardens = gardens.filter(x => !x.inaktiv);
         // UI HELFER (Tabs, Modals)
         // ===================================================================
         window.switchAdminTab = function(tab) {
+            const isOverviewWater = tab === 'overviewWater' || tab === 'overview';
+            const isOverviewPower = tab === 'overviewPower';
+            const isAnyOverview = isOverviewWater || isOverviewPower;
             const isBillingWater = tab === 'billingWater';
             const isBillingPower = tab === 'billingPower';
             const isAnyBilling = isBillingWater || isBillingPower;
 
-            document.getElementById('adminTabOverview').classList.toggle('hidden', tab !== 'overview');
+            if (isOverviewWater) currentOverviewMode = 'wasser';
+            if (isOverviewPower) currentOverviewMode = 'strom';
+
+            document.getElementById('adminTabOverview').classList.toggle('hidden', !isAnyOverview);
             document.getElementById('adminTabBilling').classList.toggle('hidden', !isAnyBilling);
             document.getElementById('adminTabTasks').classList.toggle('hidden', tab !== 'tasks');
             document.getElementById('adminTabManage').classList.toggle('hidden', tab !== 'manage');
+
+            if (isAnyOverview) {
+                renderAdminOverview();
+            }
 
             if (isAnyBilling) {
                 const heading = document.getElementById('billingTabHeading');
@@ -2276,9 +2319,11 @@ const activeGardens = gardens.filter(x => !x.inaktiv);
                 document.getElementById('billingSwitchesWater')?.classList.toggle('hidden', !isBillingWater);
                 document.getElementById('billingCardWater')?.classList.toggle('hidden', !isBillingWater);
                 document.getElementById('btnShareWater')?.classList.toggle('hidden', !isBillingWater);
+                document.getElementById('btnArchiveWater')?.classList.toggle('hidden', !isBillingWater);
                 document.getElementById('billingSwitchesPower')?.classList.toggle('hidden', !isBillingPower);
                 document.getElementById('billingCardPower')?.classList.toggle('hidden', !isBillingPower);
                 document.getElementById('btnSharePower')?.classList.toggle('hidden', !isBillingPower);
+                document.getElementById('btnArchivePower')?.classList.toggle('hidden', !isBillingPower);
             }
 
             document.querySelectorAll('.admin-tab-btn').forEach(btn => {
@@ -2317,11 +2362,14 @@ const activeGardens = gardens.filter(x => !x.inaktiv);
             renderUserView();
         };
 
-        window.archiveCurrentYear = async function() {
-            const curYear = String(settings.periode || '2024').trim();
+        window.archiveYear = async function(type) {
+            const isW = type === 'wasser';
+            const curYear = String(isW ? (settings.wasserPeriode || settings.periode || '2024') : (settings.stromPeriode || settings.periode || '2025')).trim();
             const nextYear = String((parseInt(curYear, 10) || 2024) + 1);
+            const archId = `year_${curYear}_${type}`;
+
             try {
-                // 1. Aktuelles Jahr komplett als unveränderlichen Schnappschuss speichern
+                // 1. Nur das gewählte Medium (Wasser ODER Strom) als Schnappschuss archivieren
                 const snapshotGardens = {};
                 gardens.forEach(g => {
                     const b = calcGardenBill(g);
@@ -2331,38 +2379,57 @@ const activeGardens = gardens.filter(x => !x.inaktiv);
                         zaehlerAltWasser: g.zaehlerAltWasser ?? 0, zaehlerNeuWasser: g.zaehlerNeuWasser ?? null,
                         zaehlerAltStrom: g.zaehlerAltStrom ?? 0, zaehlerNeuStrom: g.zaehlerNeuStrom ?? null,
                         ...b,
-                        zahlungStatus: g.zahlungStatus || 'offen',
+                        zahlungStatusWasser: g.zahlungStatusWasser || g.zahlungStatus || 'offen',
+                        zahlungStatusStrom: g.zahlungStatusStrom || g.zahlungStatus || 'offen',
                         zahlungDatum: g.zahlungDatum || ''
                     };
                 });
-                await setDoc(doc(archivesCol(), `year_${curYear}`), {
-                    periode: curYear,
+
+                await setDoc(doc(archivesCol(), archId), {
+                    periode: `${curYear} (${isW ? 'Wasser' : 'Strom'})`,
+                    typ: type,
                     archivedAt: new Date().toISOString(),
                     settings: { ...settings },
                     gardens: snapshotGardens
                 });
-                // 2. Gärten für das neue Jahr zurücksetzen (Neustand -> Altstand)
+
+                // 2. Bei allen Gärten NUR das abgeschlossene Medium zurücksetzen (Neustand -> Altstand)
                 for (const g of gardens) {
-                    await updateDoc(doc(gardensCol(), g.id), {
-                        zaehlerAltWasser: g.hatWasser && g.zaehlerNeuWasser !== null ? Number(g.zaehlerNeuWasser) : (g.zaehlerAltWasser ?? 0),
-                        zaehlerNeuWasser: null, fotoWasserUrl: '',
-                        zaehlerAltStrom: g.hatStrom && g.zaehlerNeuStrom !== null ? Number(g.zaehlerNeuStrom) : (g.zaehlerAltStrom ?? 0),
-                        zaehlerNeuStrom: null, fotoStromUrl: '',
-                        zahlungStatus: 'offen', zahlungMethode: '', zahlungNotiz: '', zahlungDatum: ''
-                    });
+                    const updateData = {};
+                    if (isW && g.hatWasser) {
+                        updateData.zaehlerAltWasser = g.zaehlerNeuWasser !== null ? Number(g.zaehlerNeuWasser) : (g.zaehlerAltWasser ?? 0);
+                        updateData.zaehlerNeuWasser = null;
+                        updateData.fotoWasserUrl = '';
+                        updateData.zahlungStatusWasser = 'offen';
+                    }
+                    if (!isW && g.hatStrom) {
+                        updateData.zaehlerAltStrom = g.zaehlerNeuStrom !== null ? Number(g.zaehlerNeuStrom) : (g.zaehlerAltStrom ?? 0);
+                        updateData.zaehlerNeuStrom = null;
+                        updateData.fotoStromUrl = '';
+                        updateData.zahlungStatusStrom = 'offen';
+                    }
+                    if (Object.keys(updateData).length > 0) {
+                        await updateDoc(doc(gardensCol(), g.id), updateData);
+                    }
                 }
-                // 3. Periode um 1 hochzählen, Freigabe sperren & Hauptzähler-Neustand als neuen Altstand übernehmen
-                await updateDoc(settingsDocRef(), {
-                    periode: nextYear,
-                    abrechnungFreigegeben: false,
+
+                // 3. NUR die abgeschlossene Periode um 1 hochzählen & Hauptzähler übernehmen
+                const settingsUpdate = isW ? {
+                    wasserPeriode: nextYear,
+                    wasserFreigegeben: false,
                     wasserHauptAlt: settings.wasserHauptNeu ?? settings.wasserHauptAlt ?? null,
                     wasserHauptNeu: null,
-                    wasserHauptVerbrauch: 0,
+                    wasserHauptVerbrauch: 0
+                } : {
+                    stromPeriode: nextYear,
+                    stromFreigegeben: false,
                     stromHauptAlt: settings.stromHauptNeu ?? settings.stromHauptAlt ?? null,
                     stromHauptNeu: null,
                     stromHauptVerbrauch: 0
-                });
-                showToast(`Jahr ${curYear} archiviert! Neues Jahr ${nextYear} ist bereit.`);
+                };
+                await updateDoc(settingsDocRef(), settingsUpdate);
+
+                showToast(`${isW ? 'Wasser' : 'Strom'}-Jahr ${curYear} archiviert! Neues Jahr ${nextYear} ist bereit.`);
             } catch (e) {
                 console.error(e);
                 showToast("Fehler beim Archivieren.", true);
