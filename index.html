@@ -470,18 +470,27 @@
                     </div>
                     <div class="bg-white p-4 rounded-2xl border border-sage-200 shadow-sm">
                         <p class="text-xs text-slate-500 font-medium">Zahlung bestätigt</p>
-                        <p class="text-2xl font-bold text-emerald-600 mt-1" id="kpiPaidConfirmed">0</p>
-                        <p class="text-[11px] text-amber-600 font-medium mt-0.5"><span id="kpiPaidReported">0</span> warten auf Prüfung</p>
+                        <div class="mt-1.5 space-y-1 text-sm">
+                            <div class="flex items-center justify-between"><span class="text-xs font-bold text-blue-700">W</span><span class="font-bold text-emerald-600" id="kpiPaidConfirmedW">0</span></div>
+                            <div class="flex items-center justify-between"><span class="text-xs font-bold text-amber-700">S</span><span class="font-bold text-emerald-600" id="kpiPaidConfirmedP">0</span></div>
+                        </div>
+                        <p class="text-[11px] text-amber-600 font-medium mt-1">W: <span id="kpiPaidReportedW">0</span> · S: <span id="kpiPaidReportedP">0</span> offen zur Prüfung</p>
                     </div>
                     <div class="bg-white p-4 rounded-2xl border border-sage-200 shadow-sm">
                         <p class="text-xs text-slate-500 font-medium">Summe Abrechnungen</p>
-                        <p class="text-2xl font-bold text-sage-900 mt-1" id="kpiTotalSum">0,00 €</p>
-                        <p class="text-[11px] text-slate-400 mt-0.5">Periode <span id="kpiPeriod">2026</span></p>
+                        <div class="mt-1.5 space-y-1 text-sm">
+                            <div class="flex items-center justify-between"><span class="text-xs font-bold text-blue-700">W</span><span class="font-bold text-sage-900" id="kpiTotalSumW">0,00 €</span></div>
+                            <div class="flex items-center justify-between"><span class="text-xs font-bold text-amber-700">S</span><span class="font-bold text-sage-900" id="kpiTotalSumP">0,00 €</span></div>
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-1">W: <span id="kpiPeriodW">2024</span> · S: <span id="kpiPeriodP">2025</span></p>
                     </div>
                     <div class="bg-white p-4 rounded-2xl border border-sage-200 shadow-sm">
                         <p class="text-xs text-slate-500 font-medium">Zähler gemeldet</p>
-                        <p class="text-2xl font-bold text-blue-600 mt-1" id="kpiMetersDone">0</p>
-                        <p class="text-[11px] text-slate-400 mt-0.5">Wasserstände aktuell</p>
+                        <div class="mt-1.5 space-y-1 text-sm">
+                            <div class="flex items-center justify-between"><span class="text-xs font-bold text-blue-700">W</span><span class="font-bold text-blue-600" id="kpiMetersDoneW">0</span></div>
+                            <div class="flex items-center justify-between"><span class="text-xs font-bold text-amber-700">S</span><span class="font-bold text-amber-600" id="kpiMetersDoneP">0</span></div>
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-1">Aktuelle Stände eingetragen</p>
                     </div>
                 </div>
 
@@ -496,8 +505,7 @@
                                 <tr>
                                     <th class="px-4 py-3">Garten / Name & PIN</th>
                                     <th class="px-4 py-3">Kontakt</th>
-                                    <th class="px-4 py-3">Wasser (Neu / Diff.)</th>
-                                    <th class="px-4 py-3">Strom (Neu / Diff.)</th>
+                                    <th class="px-4 py-3">Zähler (Neu / Diff.)</th>
                                     <th class="px-4 py-3">Termine</th>
                                     <th class="px-4 py-3 text-right">Betrag</th>
                                     <th class="px-4 py-3">Zahlung (Ampel)</th>
@@ -1312,120 +1320,195 @@
         function renderAdminOverview() {
             const tbody = document.getElementById('adminOverviewTableBody');
             if (!tbody) return;
-            const waterUsers = gardens.filter(g => g.hatWasser).length;
-            const powerUsers = gardens.filter(g => g.hatStrom).length;
-            const confirmed = gardens.filter(g => g.zahlungStatus === 'bestaetigt').length;
-            const reported = gardens.filter(g => g.zahlungStatus === 'gemeldet').length;
-            const metersDone = gardens.filter(g => g.zaehlerNeuWasser !== null && g.zaehlerNeuWasser !== undefined).length;
-            const totalSum = gardens.reduce((s, g) => s + calcGardenBill(g).total, 0);
+const activeGardens = gardens.filter(x => !x.inaktiv);
+            const waterUsers = activeGardens.filter(g => g.hatWasser).length;
+            const powerUsers = activeGardens.filter(g => g.hatStrom).length;
 
-            document.getElementById('kpiTotalGardens').textContent = gardens.length;
+            const wConfirmed = activeGardens.filter(g => g.hatWasser && (g.zahlungStatusWasser || g.zahlungStatus) === 'bestaetigt').length;
+            const wReported = activeGardens.filter(g => g.hatWasser && (g.zahlungStatusWasser || g.zahlungStatus) === 'gemeldet').length;
+            const pConfirmed = activeGardens.filter(g => g.hatStrom && (g.zahlungStatusStrom || g.zahlungStatus) === 'bestaetigt').length;
+            const pReported = activeGardens.filter(g => g.hatStrom && (g.zahlungStatusStrom || g.zahlungStatus) === 'gemeldet').length;
+
+            const wMetersDone = activeGardens.filter(g => g.hatWasser && g.zaehlerNeuWasser !== null && g.zaehlerNeuWasser !== undefined).length;
+            const pMetersDone = activeGardens.filter(g => g.hatStrom && g.zaehlerNeuStrom !== null && g.zaehlerNeuStrom !== undefined).length;
+
+            const wTotalSum = activeGardens.reduce((s, g) => {
+                if (!g.hatWasser) return s;
+                const b = calcGardenBill(g);
+                return s + b.waterCost + b.waterBase + b.waterLossCost;
+            }, 0);
+            const pTotalSum = activeGardens.reduce((s, g) => {
+                if (!g.hatStrom) return s;
+                const b = calcGardenBill(g);
+                return s + b.powerCost + b.powerBase + b.powerLossCost;
+            }, 0);
+
+            const wPeriode = settings.wasserPeriode || settings.periode || '2024';
+            const pPeriode = settings.stromPeriode || settings.periode || '2025';
+            const wReleased = !!(settings.wasserFreigegeben ?? settings.abrechnungFreigegeben);
+            const pReleased = !!(settings.stromFreigegeben ?? settings.abrechnungFreigegeben);
+
+            document.getElementById('kpiTotalGardens').textContent = activeGardens.length;
             document.getElementById('kpiWaterCount').textContent = waterUsers;
             document.getElementById('kpiPowerCount').textContent = powerUsers;
-            document.getElementById('kpiPaidConfirmed').textContent = confirmed;
-            document.getElementById('kpiPaidReported').textContent = reported;
-            document.getElementById('kpiTotalSum').textContent = fmtEur(totalSum);
-            document.getElementById('kpiPeriod').textContent = settings.periode || '2026';
-            document.getElementById('kpiMetersDone').textContent = metersDone;
 
-const remBox = document.getElementById('adminReminderBoxes');
+            document.getElementById('kpiPaidConfirmedW').textContent = `${wConfirmed} / ${waterUsers}`;
+            document.getElementById('kpiPaidConfirmedP').textContent = `${pConfirmed} / ${powerUsers}`;
+            document.getElementById('kpiPaidReportedW').textContent = wReported;
+            document.getElementById('kpiPaidReportedP').textContent = pReported;
+
+            document.getElementById('kpiTotalSumW').textContent = fmtEur(wTotalSum);
+            document.getElementById('kpiTotalSumP').textContent = fmtEur(pTotalSum);
+            document.getElementById('kpiPeriodW').textContent = wPeriode;
+            document.getElementById('kpiPeriodP').textContent = pPeriode;
+
+            document.getElementById('kpiMetersDoneW').textContent = `${wMetersDone} / ${waterUsers}`;
+            document.getElementById('kpiMetersDoneP').textContent = `${pMetersDone} / ${powerUsers}`;
+
+            const remBox = document.getElementById('adminReminderBoxes');
             if (remBox) {
-                const periode = settings.periode || '2026';
                 const cleanPhone = (p) => String(p || '').replace(/[^0-9+]/g, '');
                 const waPhone = (p) => String(p || '').replace(/[^0-9]/g, '').replace(/^0/, '49');
 
-               const activeGardens = gardens.filter(x => !x.inaktiv);
-                // 1. Zähler offen (nur aktive Gärten)
-                const missingMeters = activeGardens.filter(g => {
-                    const needW = g.hatWasser && (g.zaehlerNeuWasser === null || g.zaehlerNeuWasser === undefined);
-                    const needP = g.hatStrom && (g.zaehlerNeuStrom === null || g.zaehlerNeuStrom === undefined);
-                    return needW || needP;
-                });
-                // 2. Zahlung noch nicht vom Nutzer gemeldet ('offen', nur aktive Gärten)
-                const missingPay = settings.abrechnungFreigegeben
-                    ? activeGardens.filter(g => (g.zahlungStatus || 'offen') === 'offen')
-                    : [];
+                const renderRemList = (items, title, badgeCls, smsCls, buildText, buildAmount) => {
+                    const smsNums = items.map(g => cleanPhone(g.telefon)).filter(Boolean).join(',');
+                    const smsAllText = buildText(null);
+                    return `
+                        <div class="${badgeCls} rounded-2xl p-4 space-y-2.5">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="text-xs font-bold">${title} (${items.length})</span>
+                                ${smsNums ? `<a href="sms:${smsNums}?body=${encodeURIComponent(smsAllText)}" class="px-2.5 py-1 rounded-lg ${smsCls} text-white text-[11px] font-semibold">Sammel-SMS</a>` : ''}
+                            </div>
+                            <div class="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                                ${items.map(g => {
+                                    const txt = buildText(g);
+                                    const extra = buildAmount ? ` (${buildAmount(g)})` : '';
+                                    return `
+                                        <div class="flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-xl border border-slate-100 text-xs">
+                                            <span class="font-medium text-slate-800 truncate">Garten ${g.gartenNr} – ${g.name}${extra}</span>
+                                            ${g.telefon ? `
+                                                <div class="flex gap-1 shrink-0">
+                                                    <a href="sms:${cleanPhone(g.telefon)}?body=${encodeURIComponent(txt)}" class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 font-semibold text-[10px]">SMS</a>
+                                                    <a href="https://wa.me/${waPhone(g.telefon)}?text=${encodeURIComponent(txt)}" target="_blank" class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold text-[10px]">WA</a>
+                                                </div>
+                                            ` : '<span class="text-[10px] text-slate-400">keine Nr.</span>'}
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+                    `;
+                };
 
                 let html = '';
-                if (missingMeters.length > 0 && !settings.abrechnungFreigegeben) {
-                    const smsNums = missingMeters.map(g => cleanPhone(g.telefon)).filter(Boolean).join(',');
-                    const smsText = `Hallo, kleine Erinnerung: Bitte trage noch deinen Zählerstand für ${periode} im Garten-Portal ein: ${window.location.href}`;
-                    html += `
-                        <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2.5">
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                <span class="text-xs font-bold text-amber-900">⏳ Zählerstand offen (${missingMeters.length})</span>
-                                ${smsNums ? `<a href="sms:${smsNums}?body=${encodeURIComponent(smsText)}" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold">Sammel-SMS an alle</a>` : ''}
-                            </div>
-                            <div class="space-y-1.5 max-h-40 overflow-y-auto pr-1">
-                                ${missingMeters.map(g => {
-                                    const txt = `Hallo ${g.name}, kleine Erinnerung: Bitte trage noch deinen Zählerstand für ${periode} im Garten-Portal ein: ${window.location.href}`;
-                                    return `
-                                        <div class="flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-xl border border-amber-100 text-xs">
-                                            <span class="font-medium text-slate-800 truncate">Garten ${g.gartenNr} – ${g.name}</span>
-                                            ${g.telefon ? `
-                                                <div class="flex gap-1 shrink-0">
-                                                    <a href="sms:${cleanPhone(g.telefon)}?body=${encodeURIComponent(txt)}" class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 font-semibold text-[10px]">SMS</a>
-                                                    <a href="https://wa.me/${waPhone(g.telefon)}?text=${encodeURIComponent(txt)}" target="_blank" class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold text-[10px]">WA</a>
-                                                </div>
-                                            ` : '<span class="text-[10px] text-slate-400">keine Nr.</span>'}
-                                        </div>
-                                    `;
-                                }).join('')}
-                            </div>
-                        </div>
-                    `;
+
+                // Zähler offen: Wasser
+                const missingWaterMeters = activeGardens.filter(g => g.hatWasser && (g.zaehlerNeuWasser === null || g.zaehlerNeuWasser === undefined));
+                if (missingWaterMeters.length > 0 && !wReleased) {
+                    html += renderRemList(
+                        missingWaterMeters,
+                        `💧 Wasser-Zähler offen (${wPeriode})`,
+                        'bg-blue-50 border border-blue-200 text-blue-900',
+                        'bg-blue-600 hover:bg-blue-700',
+                        (g) => `Hallo${g ? ' ' + g.name : ''}, kleine Erinnerung: Bitte trage noch deinen Wasser-Zählerstand für ${wPeriode} im Garten-Portal ein: ${window.location.href}`
+                    );
                 }
-                if (missingPay.length > 0) {
-                    const smsNums = missingPay.map(g => cleanPhone(g.telefon)).filter(Boolean).join(',');
-                    const smsText = `Hallo, kleine Erinnerung: Deine Garten-Abrechnung ${periode} ist noch offen. Bitte schau im Portal vorbei: ${window.location.href}`;
-                    html += `
-                        <div class="bg-red-50 border border-red-200 rounded-2xl p-4 space-y-2.5">
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                <span class="text-xs font-bold text-red-900">💶 Zahlung noch nicht gemeldet (${missingPay.length})</span>
-                                ${smsNums ? `<a href="sms:${smsNums}?body=${encodeURIComponent(smsText)}" class="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-semibold">Sammel-SMS an alle</a>` : ''}
-                            </div>
-                            <div class="space-y-1.5 max-h-40 overflow-y-auto pr-1">
-                                ${missingPay.map(g => {
-                                    const b = calcGardenBill(g);
-                                    const txt = `Hallo ${g.name}, kurze Erinnerung an die offene Garten-Abrechnung ${periode} in Höhe von ${fmtEur(b.total)}. Hier geht's zum Portal: ${window.location.href}`;
-                                    return `
-                                        <div class="flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-xl border border-red-100 text-xs">
-                                            <span class="font-medium text-slate-800 truncate">Garten ${g.gartenNr} – ${g.name} (${fmtEur(b.total)})</span>
-                                            ${g.telefon ? `
-                                                <div class="flex gap-1 shrink-0">
-                                                    <a href="sms:${cleanPhone(g.telefon)}?body=${encodeURIComponent(txt)}" class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 font-semibold text-[10px]">SMS</a>
-                                                    <a href="https://wa.me/${waPhone(g.telefon)}?text=${encodeURIComponent(txt)}" target="_blank" class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold text-[10px]">WA</a>
-                                                </div>
-                                            ` : '<span class="text-[10px] text-slate-400">keine Nr.</span>'}
-                                        </div>
-                                    `;
-                                }).join('')}
-                            </div>
-                        </div>
-                    `;
+
+                // Zähler offen: Strom
+                const missingPowerMeters = activeGardens.filter(g => g.hatStrom && (g.zaehlerNeuStrom === null || g.zaehlerNeuStrom === undefined));
+                if (missingPowerMeters.length > 0 && !pReleased) {
+                    html += renderRemList(
+                        missingPowerMeters,
+                        `⚡ Strom-Zähler offen (${pPeriode})`,
+                        'bg-amber-50 border border-amber-200 text-amber-900',
+                        'bg-amber-600 hover:bg-amber-700',
+                        (g) => `Hallo${g ? ' ' + g.name : ''}, kleine Erinnerung: Bitte trage noch deinen Strom-Zählerstand für ${pPeriode} im Garten-Portal ein: ${window.location.href}`
+                    );
                 }
+
+                // Zahlung offen: Wasser
+                const missingWaterPay = wReleased
+                    ? activeGardens.filter(g => g.hatWasser && (g.zahlungStatusWasser || g.zahlungStatus || 'offen') === 'offen')
+                    : [];
+                if (missingWaterPay.length > 0) {
+                    html += renderRemList(
+                        missingWaterPay,
+                        `💧 Zahlung Wasser offen (${wPeriode})`,
+                        'bg-red-50 border border-red-200 text-red-900',
+                        'bg-red-600 hover:bg-red-700',
+                        (g) => {
+                            const sum = g ? (() => { const b = calcGardenBill(g); return fmtEur(b.waterCost + b.waterBase + b.waterLossCost); })() : '';
+                            return `Hallo${g ? ' ' + g.name : ''}, kurze Erinnerung an die offene Wasser-Abrechnung ${wPeriode}${sum ? ' in Höhe von ' + sum : ''}. Hier geht's zum Portal: ${window.location.href}`;
+                        },
+                        (g) => { const b = calcGardenBill(g); return fmtEur(b.waterCost + b.waterBase + b.waterLossCost); }
+                    );
+                }
+
+                // Zahlung offen: Strom
+                const missingPowerPay = pReleased
+                    ? activeGardens.filter(g => g.hatStrom && (g.zahlungStatusStrom || g.zahlungStatus || 'offen') === 'offen')
+                    : [];
+                if (missingPowerPay.length > 0) {
+                    html += renderRemList(
+                        missingPowerPay,
+                        `⚡ Zahlung Strom offen (${pPeriode})`,
+                        'bg-red-50 border border-red-200 text-red-900',
+                        'bg-red-600 hover:bg-red-700',
+                        (g) => {
+                            const sum = g ? (() => { const b = calcGardenBill(g); return fmtEur(b.powerCost + b.powerBase + b.powerLossCost); })() : '';
+                            return `Hallo${g ? ' ' + g.name : ''}, kurze Erinnerung an die offene Strom-Abrechnung ${pPeriode}${sum ? ' in Höhe von ' + sum : ''}. Hier geht's zum Portal: ${window.location.href}`;
+                        },
+                        (g) => { const b = calcGardenBill(g); return fmtEur(b.powerCost + b.powerBase + b.powerLossCost); }
+                    );
+                }
+
                 remBox.innerHTML = html;
                 remBox.classList.toggle('hidden', !html);
             }
             
+            const renderBadge = (status) => status === 'bestaetigt'
+                ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 whitespace-nowrap">🟢 Bestätigt</span>'
+                : status === 'gemeldet'
+                    ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 whitespace-nowrap">🟡 Gemeldet</span>'
+                    : '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-red-100 text-red-800 whitespace-nowrap">🔴 Offen</span>';
+
             tbody.innerHTML = gardens.map(g => {
                 const b = calcGardenBill(g);
                 const rowClass = g.inaktiv ? 'bg-slate-50 opacity-60' : 'hover:bg-sage-50/70';
                 const inactiveBadge = g.inaktiv ? '<span class="ml-1.5 px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 text-[10px] font-semibold">Inaktiv</span>' : '';
-                const statusBadge = g.zahlungStatus === 'bestaetigt'
-                    ? '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">🟢 Bestätigt</span>'
-                    : g.zahlungStatus === 'gemeldet'
-                        ? '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">🟡 Gemeldet</span>'
-                        : '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-800">🔴 Offen</span>';
+                const wSum = b.waterCost + b.waterBase + b.waterLossCost;
+                const pSum = b.powerCost + b.powerBase + b.powerLossCost;
+                const wStatus = g.zahlungStatusWasser || g.zahlungStatus || 'offen';
+                const pStatus = g.zahlungStatusStrom || g.zahlungStatus || 'offen';
+
+                const meterLines = [];
+                const amountLines = [];
+                const badgeLines = [];
+                if (g.hatWasser) {
+                    const wTxt = g.zaehlerNeuWasser !== null && g.zaehlerNeuWasser !== undefined
+                        ? `${g.zaehlerNeuWasser} m³ (${fmtNum(b.waterDiff, 2)} m³)`
+                        : 'offen';
+                    meterLines.push(`<div class="flex items-center gap-1.5 whitespace-nowrap"><span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-100 text-blue-800">W</span><span>${wTxt}</span></div>`);
+                    amountLines.push(`<div class="flex items-center justify-end gap-1.5 whitespace-nowrap"><span class="text-[10px] font-bold text-blue-700">W</span><span class="font-semibold text-sage-900">${fmtEur(wSum)}</span></div>`);
+                    badgeLines.push(`<div class="flex items-center gap-1.5 whitespace-nowrap"><span class="text-[10px] font-bold text-blue-700">W</span>${renderBadge(wStatus)}</div>`);
+                }
+                if (g.hatStrom) {
+                    const pTxt = g.zaehlerNeuStrom !== null && g.zaehlerNeuStrom !== undefined
+                        ? `${g.zaehlerNeuStrom} kWh (${fmtNum(b.powerDiff, 1)} kWh)`
+                        : 'offen';
+                    meterLines.push(`<div class="flex items-center gap-1.5 whitespace-nowrap"><span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">S</span><span>${pTxt}</span></div>`);
+                    amountLines.push(`<div class="flex items-center justify-end gap-1.5 whitespace-nowrap"><span class="text-[10px] font-bold text-amber-700">S</span><span class="font-semibold text-sage-900">${fmtEur(pSum)}</span></div>`);
+                    badgeLines.push(`<div class="flex items-center gap-1.5 whitespace-nowrap"><span class="text-[10px] font-bold text-amber-700">S</span>${renderBadge(pStatus)}</div>`);
+                }
+
                 return `
                     <tr class="${rowClass}">
                         <td class="px-4 py-3 font-medium text-sage-900">Garten ${g.gartenNr} – ${g.name}${inactiveBadge}<div class="text-xs text-slate-400 font-mono">PIN: ${g.pin || '-'}</div></td>
                         <td class="px-4 py-3 text-xs text-slate-600">${g.telefon || '-'}<br>${g.anschrift || ''}</td>
-                        <td class="px-4 py-3 text-xs">${g.hatWasser ? (g.zaehlerNeuWasser !== null ? `${g.zaehlerNeuWasser} m³ (${fmtNum(b.waterDiff, 2)} m³)` : 'offen') : '-'}</td>
-                        <td class="px-4 py-3 text-xs">${g.hatStrom ? (g.zaehlerNeuStrom !== null ? `${g.zaehlerNeuStrom} kWh (${fmtNum(b.powerDiff, 1)} kWh)` : 'offen') : '-'}</td>
+                        <td class="px-4 py-3 text-xs"><div class="space-y-1.5">${meterLines.join('') || '-'}</div></td>
                         <td class="px-4 py-3 text-xs">${tasks.filter(t => t.bestaetigungen && t.bestaetigungen[g.id]).length} / ${tasks.length}</td>
-                        <td class="px-4 py-3 text-right font-semibold text-sage-900">${fmtEur(b.total)}</td>
-                        <td class="px-4 py-3">${statusBadge}</td>
+                        <td class="px-4 py-3 text-right text-xs"><div class="space-y-1.5">${amountLines.join('') || fmtEur(0)}</div></td>
+                        <td class="px-4 py-3"><div class="space-y-1.5">${badgeLines.join('') || '-'}</div></td>
                         <td class="px-4 py-3 text-right whitespace-nowrap">
                             <button onclick="openEditGardenModal('${g.id}')" class="px-2.5 py-1.5 rounded-lg bg-sage-100 hover:bg-sage-200 text-sage-800 text-xs font-semibold">Bearbeiten</button>
                         </td>
