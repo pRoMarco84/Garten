@@ -1527,19 +1527,29 @@ const remBox = document.getElementById('adminReminderBoxes');
             document.getElementById('userBannerNr').textContent = g.gartenNr;
             document.getElementById('userBannerName').textContent = g.name;
             document.getElementById('userBillPeriod').textContent = settings.periode || '2026';
+            const waterReleased = !!(settings.wasserFreigegeben ?? settings.abrechnungFreigegeben);
+            const powerReleased = !!(settings.stromFreigegeben ?? settings.abrechnungFreigegeben);
+            const anyReleased = (g.hatWasser && waterReleased) || (g.hatStrom && powerReleased);
+
+            const wSum = b.waterCost + b.waterBase + b.waterLossCost;
+            const pSum = b.powerCost + b.powerBase + b.powerLossCost;
+            const visibleTotal = (g.hatWasser && waterReleased ? wSum : 0) + (g.hatStrom && powerReleased ? pSum : 0);
+
             document.getElementById('billWaterM3').textContent = fmtNum(b.waterDiff, 2);
             document.getElementById('billWaterPrice').textContent = fmtNum(settings.wasserPreisProM3, 2);
             document.getElementById('billWaterCost').textContent = fmtEur(b.waterCost);
             document.getElementById('billWaterBase').textContent = fmtEur(b.waterBase);
-            document.getElementById('billTotal').textContent = fmtEur(b.total);
-          const wRate = Number(settings.wasserMwstProzent ?? settings.mwstProzent ?? 19);
-   const pRate = Number(settings.stromMwstProzent ?? settings.mwstProzent ?? 19);
-   const wSum = b.waterCost + b.waterBase + b.waterLossCost;
-   const pSum = b.powerCost + b.powerBase + b.powerLossCost;
-   const wNet = wSum / (1 + wRate / 100);
-   const pNet = pSum / (1 + pRate / 100);
-   const taxAmount = (wSum - wNet) + (pSum - pNet);
-   const netAmount = wNet + pNet;
+            const billWaterTotalEl = document.getElementById('billWaterTotal');
+            if (billWaterTotalEl) billWaterTotalEl.textContent = fmtEur(wSum);
+            const billPowerTotalEl = document.getElementById('billPowerTotal');
+            if (billPowerTotalEl) billPowerTotalEl.textContent = fmtEur(pSum);
+            document.getElementById('billTotal').textContent = fmtEur(visibleTotal);
+            const wRate = Number(settings.wasserMwstProzent ?? settings.mwstProzent ?? 19);
+            const pRate = Number(settings.stromMwstProzent ?? settings.mwstProzent ?? 19);
+            const wNet = (g.hatWasser && waterReleased ? wSum : 0) / (1 + wRate / 100);
+            const pNet = (g.hatStrom && powerReleased ? pSum : 0) / (1 + pRate / 100);
+            const taxAmount = ((g.hatWasser && waterReleased ? wSum : 0) - wNet) + ((g.hatStrom && powerReleased ? pSum : 0) - pNet);
+            const netAmount = wNet + pNet;
    const billTotalEl = document.getElementById('billTotal');
    if (billTotalEl && billTotalEl.parentElement) {
        let taxLine = document.getElementById('billTaxInfo');
@@ -1581,10 +1591,10 @@ const remBox = document.getElementById('adminReminderBoxes');
             const waterCardEl = document.getElementById('userWaterCard');
             if (waterCardEl) waterCardEl.classList.toggle('hidden', !g.hatWasser);
             const billWaterRowEl = document.getElementById('billWaterRow');
-            if (billWaterRowEl) billWaterRowEl.classList.toggle('hidden', !g.hatWasser);
+            if (billWaterRowEl) billWaterRowEl.classList.toggle('hidden', !(g.hatWasser && waterReleased));
             if (g.hatStrom) {
                 document.getElementById('userPowerCard').classList.remove('hidden');
-                document.getElementById('billPowerRow').classList.remove('hidden');
+                document.getElementById('billPowerRow').classList.toggle('hidden', !powerReleased);
                 document.getElementById('userPowerOld').textContent = g.zaehlerAltStrom ?? 0;
                 document.getElementById('billPowerKwh').textContent = fmtNum(b.powerDiff, 1);
                 document.getElementById('billPowerPrice').textContent = fmtNum(settings.stromPreisProKwh, 2);
@@ -1594,10 +1604,11 @@ const remBox = document.getElementById('adminReminderBoxes');
                 document.getElementById('userPowerCard').classList.add('hidden');
                 document.getElementById('billPowerRow').classList.add('hidden');
             }
-            const released = !!settings.abrechnungFreigegeben;
-            document.getElementById('userBillingContent').classList.toggle('hidden', !released);
-            document.getElementById('userPdfLockedBox').classList.toggle('hidden', released);
-            document.getElementById('userPaymentBadge').classList.toggle('hidden', !released);
+            document.getElementById('userBillingContent').classList.toggle('hidden', !anyReleased);
+            document.getElementById('userPdfLockedBox').classList.toggle('hidden', anyReleased);
+            document.getElementById('userPaymentBadge').classList.toggle('hidden', !anyReleased);
+            const pdfAllBox = document.getElementById('userPdfReleasedBox');
+            if (pdfAllBox) pdfAllBox.classList.toggle('hidden', !((g.hatWasser ? waterReleased : true) && (g.hatStrom ? powerReleased : true)));
             const utList = document.getElementById('userTasksList');
             if (utList) {
                 utList.innerHTML = tasks.length === 0
