@@ -522,9 +522,10 @@
                             <h2 id="billingTabHeading" class="font-bold text-sage-900 text-lg">Abrechnungs-Einstellungen</h2>
                             <p class="text-xs text-slate-500">Wasser und Strom können jetzt unabhängig voneinander berechnet, gespeichert und für die Nutzer freigegeben werden.</p>
                         </div>
-                        <div class="flex items-center gap-2">
-                            <label class="text-xs font-medium text-slate-600">Periode:</label>
-                            <input type="text" id="setPeriode" class="w-24 bg-sage-50 border border-sage-200 rounded-lg px-2.5 py-1.5 text-sm font-semibold text-center">    
+                     <div class="flex items-center gap-2">
+                            <label id="billingPeriodLabel" class="text-xs font-medium text-slate-600">Periode:</label>
+                            <input type="text" id="setWaterPeriode" placeholder="z. B. 2024" class="w-24 bg-blue-50 border border-blue-200 rounded-lg px-2.5 py-1.5 text-sm font-semibold text-center text-blue-900">
+                            <input type="text" id="setPowerPeriode" placeholder="z. B. 2025" class="hidden w-24 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 text-sm font-semibold text-center text-amber-900">
                         </div>
                     </div>
 
@@ -1043,6 +1044,8 @@
         let selectedUserArchiveYear = 'current';
         let settings = {
             periode: '2026',
+            wasserPeriode: '2026',
+            stromPeriode: '2026',
             adminPasswort: 'admin123',
             abrechnungFreigegeben: false,
             wasserFreigegeben: false,
@@ -1489,7 +1492,8 @@ const remBox = document.getElementById('adminReminderBoxes');
 
         function fillBillingForm() {
             const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
-            setVal('setPeriode', settings.periode || '2026');
+            setVal('setWaterPeriode', settings.wasserPeriode || settings.periode || '2026');
+            setVal('setPowerPeriode', settings.stromPeriode || settings.periode || '2026');
             setVal('setWaterTaxRate', settings.wasserMwstProzent ?? settings.mwstProzent ?? 19);
    setVal('setPowerTaxRate', settings.stromMwstProzent ?? settings.mwstProzent ?? 19);
             setVal('setWaterMainAlt', settings.wasserHauptAlt ?? '');
@@ -2110,6 +2114,10 @@ const remBox = document.getElementById('adminReminderBoxes');
             if (isAnyBilling) {
                 const heading = document.getElementById('billingTabHeading');
                 if (heading) heading.textContent = isBillingWater ? 'Abrechnungs-Rechner: Wasser' : 'Abrechnungs-Rechner: Strom';
+                const pLabel = document.getElementById('billingPeriodLabel');
+                if (pLabel) pLabel.textContent = isBillingWater ? 'Periode Wasser:' : 'Periode Strom:';
+                document.getElementById('setWaterPeriode')?.classList.toggle('hidden', !isBillingWater);
+                document.getElementById('setPowerPeriode')?.classList.toggle('hidden', !isBillingPower);
                 document.getElementById('billingSwitchesWater')?.classList.toggle('hidden', !isBillingWater);
                 document.getElementById('billingCardWater')?.classList.toggle('hidden', !isBillingWater);
                 document.getElementById('btnShareWater')?.classList.toggle('hidden', !isBillingWater);
@@ -2211,7 +2219,9 @@ const remBox = document.getElementById('adminReminderBoxes');
             try {
                 await setDoc(settingsDocRef(), {
                     ...settings,
-                    periode: String(getVal('setPeriode')).trim() || '2024',
+                    wasserPeriode: String(getVal('setWaterPeriode')).trim() || '2024',
+                    stromPeriode: String(getVal('setPowerPeriode')).trim() || '2025',
+                    periode: String(getVal('setWaterPeriode')).trim() || '2024',
                     wasserMwstProzent: getVal('setWaterTaxRate') !== '' ? getNum('setWaterTaxRate') : 19,
    stromMwstProzent: getVal('setPowerTaxRate') !== '' ? getNum('setPowerTaxRate') : 19,
                     wasserVerlustAktiv: !!document.getElementById('setWaterLossActive')?.checked,
@@ -2259,7 +2269,11 @@ const remBox = document.getElementById('adminReminderBoxes');
             const arch = isArchive ? archives.find(a => a.id === selectedUserArchiveYear) : null;
             const s = (arch && arch.settings) ? arch.settings : settings;
             const d = (arch && arch.gardens && arch.gardens[g.id]) ? arch.gardens[g.id] : { ...g, ...calcGardenBill(g) };
-            const periode = s.periode || '2024';
+            const periode = mode === 'wasser'
+                ? (s.wasserPeriode || s.periode || '2024')
+                : mode === 'strom'
+                    ? (s.stromPeriode || s.periode || '2025')
+                    : (s.periode || s.wasserPeriode || s.stromPeriode || '2024');
 
             const { jsPDF } = window.jspdf;
             const pdf = new jsPDF();
