@@ -148,7 +148,6 @@
                         <div>
                             <label for="loginAdminPassword" class="block text-xs font-semibold text-sage-900 mb-1.5">Admin-Passwort</label>
                             <input type="password" id="loginAdminPassword" placeholder="Passwort eingeben" required class="w-full bg-sage-50 border border-sage-300 text-slate-900 text-sm rounded-xl focus:ring-2 focus:ring-sage-500 focus:border-sage-500 p-3 outline-none transition">
-                            <p class="text-[11px] text-slate-500 mt-1.5">Standard-Passwort beim ersten Start: <code class="bg-sage-100 px-1.5 py-0.5 rounded font-semibold">admin123</code></p>
                         </div>
                         <button type="submit" class="w-full bg-sage-800 hover:bg-sage-900 active:scale-[0.99] text-white font-semibold py-3 rounded-xl shadow-sm transition flex items-center justify-center gap-2">
                             <i data-lucide="shield" class="w-4 h-4"></i>
@@ -210,7 +209,7 @@
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
                             <div>
                                 <label class="block text-xs font-medium text-slate-600 mb-1">Neuer Zählerstand (m³)</label>
-                                <input type="number" step="0.01" id="inputWaterNew" oninput="updateLiveConsumption()" placeholder="z. B. 142.50" class="w-full bg-white border border-blue-200 rounded-xl p-2.5 text-base font-medium focus:ring-2 focus:ring-blue-500 outline-none">
+                                <input type="number" step="0.01" inputmode="decimal" id="inputWaterNew" oninput="updateLiveConsumption()" placeholder="z. B. 142.50" class="w-full bg-white border border-blue-200 rounded-xl p-2.5 text-base font-medium focus:ring-2 focus:ring-blue-500 outline-none">
                             </div>
                             <div class="bg-white p-2.5 rounded-xl border border-blue-100 flex justify-between items-center">
                                 <span class="text-xs text-slate-500">Verbrauch:</span>
@@ -248,7 +247,7 @@
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
                             <div>
                                 <label class="block text-xs font-medium text-slate-600 mb-1">Neuer Zählerstand (kWh)</label>
-                                <input type="number" step="0.1" id="inputPowerNew" oninput="updateLiveConsumption()" placeholder="z. B. 890.2" class="w-full bg-white border border-amber-200 rounded-xl p-2.5 text-base font-medium focus:ring-2 focus:ring-amber-500 outline-none">
+                                <input type="number" step="0.1" inputmode="decimal" id="inputPowerNew" oninput="updateLiveConsumption()" placeholder="z. B. 890.2" class="w-full bg-white border border-amber-200 rounded-xl p-2.5 text-base font-medium focus:ring-2 focus:ring-amber-500 outline-none">
                             </div>
                             <div class="bg-white p-2.5 rounded-xl border border-amber-100 flex justify-between items-center">
                                 <span class="text-xs text-slate-500">Verbrauch:</span>
@@ -395,9 +394,6 @@
                                 Strom bezahlt
                             </button>
                         </div>
-                            <i data-lucide="check-circle" class="w-4 h-4"></i>
-                            Ich habe bezahlt
-                        </button>
                     </div>
 
                     <div id="paymentConfirmedInfo" class="hidden bg-emerald-50 border border-emerald-200 rounded-xl p-4 text-emerald-800 text-sm flex items-start gap-3">
@@ -648,7 +644,7 @@
                                 </div>
                              <div>
                                     <label class="block text-xs text-slate-600 mb-1">Preis pro kWh (€)</label>
-                                    <input type="number" step="0.001" id="setPowerPrice" class="w-full bg-white border border-amber-200 rounded-lg p-2 text-sm font-semibold text-amber-800">
+                                    <input type="number" step="0.001" id="setPowerPrice" oninput="autoCalcTotalCost('strom')" class="w-full bg-white border border-amber-200 rounded-lg p-2 text-sm font-semibold text-amber-800">
                                 </div>
                                 <div>
                                     <label class="block text-xs text-slate-600 mb-1">Grundgebühr gesamt (€)</label>
@@ -1013,12 +1009,25 @@
             </div>
 
             <!-- Modal Footer -->
-            <div class="px-5 py-4 border-t border-sage-200 bg-sage-50 flex justify-end gap-2">
-                <button onclick="closeEditGardenModal()" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-sage-200/70 transition">Abbrechen</button>
-                <button onclick="saveAdminGardenEdit()" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-sage-600 hover:bg-sage-700 text-white shadow-sm transition flex items-center gap-2">
-                    <i data-lucide="save" class="w-4 h-4"></i>
-                    Änderungen speichern
-                </button>
+            <div class="px-5 py-4 border-t border-sage-200 bg-sage-50 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap gap-1.5">
+                    <button type="button" onclick="downloadInvoicePDF('wasser', document.getElementById('editGardenId').value)" class="px-3 py-2 rounded-xl text-xs font-semibold bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 transition flex items-center gap-1.5">
+                        <i data-lucide="file-down" class="w-3.5 h-3.5"></i> Wasser-PDF
+                    </button>
+                    <button type="button" onclick="downloadInvoicePDF('strom', document.getElementById('editGardenId').value)" class="px-3 py-2 rounded-xl text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 transition flex items-center gap-1.5">
+                        <i data-lucide="file-down" class="w-3.5 h-3.5"></i> Strom-PDF
+                    </button>
+                    <button type="button" onclick="downloadInvoicePDF('gesamt', document.getElementById('editGardenId').value)" class="px-3 py-2 rounded-xl text-xs font-semibold bg-sage-100 hover:bg-sage-200 text-sage-800 border border-sage-300 transition flex items-center gap-1.5">
+                        <i data-lucide="file-down" class="w-3.5 h-3.5"></i> Gesamt-PDF
+                    </button>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="closeEditGardenModal()" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-sage-200/70 transition">Abbrechen</button>
+                    <button onclick="saveAdminGardenEdit()" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-sage-600 hover:bg-sage-700 text-white shadow-sm transition flex items-center gap-2">
+                        <i data-lucide="save" class="w-4 h-4"></i>
+                        Änderungen speichern
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -1183,6 +1192,7 @@
                 if (currentSessionRole === 'admin') {
                     renderAdminOverview();
                     renderAdminManage();
+                    if (typeof updateBillingCalcPreview === 'function') updateBillingCalcPreview();
                 } else if (currentSessionRole === 'garden') {
                     renderUserView();
                 }
@@ -1539,7 +1549,10 @@
                     const wTxt = g.zaehlerNeuWasser !== null && g.zaehlerNeuWasser !== undefined
                         ? `${g.zaehlerNeuWasser} m³ (${fmtNum(b.waterDiff, 2)} m³)`
                         : 'offen';
-                    meterLines.push(`<div class="flex items-center gap-1.5 whitespace-nowrap"><span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-100 text-blue-800">W</span><span>${wTxt}</span></div>`);
+                    const wCam = g.fotoWasserUrl
+                        ? `<button type="button" onclick="openImageModal('${g.fotoWasserUrl}', 'Wasserzähler Garten ${g.gartenNr}')" title="Foto ansehen" class="p-1 rounded bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 transition"><i data-lucide="camera" class="w-3.5 h-3.5"></i></button>`
+                        : '';
+                    meterLines.push(`<div class="flex items-center gap-1.5 whitespace-nowrap"><span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-100 text-blue-800">W</span><span>${wTxt}</span>${wCam}</div>`);
                     amountLines.push(`<div class="flex items-center justify-end gap-1.5 whitespace-nowrap"><span class="text-[10px] font-bold text-blue-700">W</span><span class="font-semibold text-sage-900">${fmtEur(wSum)}</span></div>`);
                     badgeLines.push(`<div class="flex items-center gap-1.5 whitespace-nowrap"><span class="text-[10px] font-bold text-blue-700">W</span>${renderBadge(wStatus)}</div>`);
                 }
@@ -1547,7 +1560,10 @@
                     const pTxt = g.zaehlerNeuStrom !== null && g.zaehlerNeuStrom !== undefined
                         ? `${g.zaehlerNeuStrom} kWh (${fmtNum(b.powerDiff, 1)} kWh)`
                         : 'offen';
-                    meterLines.push(`<div class="flex items-center gap-1.5 whitespace-nowrap"><span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">S</span><span>${pTxt}</span></div>`);
+                    const pCam = g.fotoStromUrl
+                        ? `<button type="button" onclick="openImageModal('${g.fotoStromUrl}', 'Stromzähler Garten ${g.gartenNr}')" title="Foto ansehen" class="p-1 rounded bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 transition"><i data-lucide="camera" class="w-3.5 h-3.5"></i></button>`
+                        : '';
+                    meterLines.push(`<div class="flex items-center gap-1.5 whitespace-nowrap"><span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">S</span><span>${pTxt}</span>${pCam}</div>`);
                     amountLines.push(`<div class="flex items-center justify-end gap-1.5 whitespace-nowrap"><span class="text-[10px] font-bold text-amber-700">S</span><span class="font-semibold text-sage-900">${fmtEur(pSum)}</span></div>`);
                     badgeLines.push(`<div class="flex items-center gap-1.5 whitespace-nowrap"><span class="text-[10px] font-bold text-amber-700">S</span>${renderBadge(pStatus)}</div>`);
                 }
@@ -1566,6 +1582,7 @@
                     </tr>
                 `;
             }).join('');
+            lucide.createIcons();
         }
 
         function renderAdminManage() {
@@ -1739,9 +1756,8 @@
             updateUserPhotoPreview('wasser', userTempWaterPhoto);
             updateUserPhotoPreview('strom', userTempPowerPhoto);
             updateLiveConsumption();
-            const billingReleased = !!settings.abrechnungFreigegeben;
-            const waterLocked = billingReleased || (g.hatWasser && g.zaehlerNeuWasser !== null && g.zaehlerNeuWasser !== undefined);
-            const powerLocked = billingReleased || (g.hatStrom && g.zaehlerNeuStrom !== null && g.zaehlerNeuStrom !== undefined);
+            const waterLocked = !!(settings.wasserFreigegeben ?? settings.abrechnungFreigegeben) || (g.hatWasser && g.zaehlerNeuWasser !== null && g.zaehlerNeuWasser !== undefined);
+            const powerLocked = !!(settings.stromFreigegeben ?? settings.abrechnungFreigegeben) || (g.hatStrom && g.zaehlerNeuStrom !== null && g.zaehlerNeuStrom !== undefined);
             const wInput = document.getElementById('inputWaterNew');
             if (wInput) { wInput.disabled = waterLocked; wInput.classList.toggle('opacity-60', waterLocked); }
             const pInput = document.getElementById('inputPowerNew');
@@ -2042,6 +2058,10 @@
             if (checked.length === 0) {
                 return showToast("Bitte zuerst mindestens einen Garten anhaken.", true);
             }
+            const confirmMsg = checked.length === 1
+                ? "Möchtest du den ausgewählten Garten wirklich unwiderruflich löschen?"
+                : `Möchtest du die ${checked.length} ausgewählten Gärten wirklich unwiderruflich löschen?`;
+            if (!confirm(confirmMsg)) return;
             try {
                 for (const cb of checked) {
                     await deleteDoc(doc(gardensCol(), cb.value));
@@ -2064,12 +2084,14 @@
         window.exportCSV = function() {
             const headers = [
                 'Garten-Nr', 'Name', 'PIN', 'Anschrift', 'Telefon',
-                'Wasser Alt', 'Wasser Neu', 'Wasser Verbrauch (m3)', 'Wasser Kosten',
-                'Strom Alt', 'Strom Neu', 'Strom Verbrauch (kWh)', 'Strom Kosten',
-                'Gesamtbetrag (EUR)', 'Zahlungsstatus', 'Zahlungsart', 'Notiz'
+                'Wasser Alt', 'Wasser Neu', 'Wasser Verbrauch (m3)', 'Wasser Kosten Brutto (EUR)',
+                'Strom Alt', 'Strom Neu', 'Strom Verbrauch (kWh)', 'Strom Kosten Brutto (EUR)',
+                'Gesamtbetrag Brutto (EUR)', 'Zahlungsstatus Wasser', 'Zahlungsstatus Strom', 'Zahlungsart', 'Notiz'
             ];
             const rows = gardens.map(g => {
                 const b = calcGardenBill(g);
+                const wGross = b.waterGross ?? (b.waterCost + b.waterBase + b.waterLossCost);
+                const pGross = b.powerGross ?? (b.powerCost + b.powerBase + b.powerLossCost);
                 return [
                     g.gartenNr,
                     g.name || '',
@@ -2079,13 +2101,14 @@
                     g.hatWasser ? (g.zaehlerAltWasser ?? 0) : '',
                     g.hatWasser && g.zaehlerNeuWasser !== null ? g.zaehlerNeuWasser : '',
                     g.hatWasser ? b.waterDiff.toFixed(2).replace('.', ',') : '',
-                    g.hatWasser ? (b.waterCost + b.waterBase + b.waterLossCost).toFixed(2).replace('.', ',') : '',
+                    g.hatWasser ? wGross.toFixed(2).replace('.', ',') : '',
                     g.hatStrom ? (g.zaehlerAltStrom ?? 0) : '',
                     g.hatStrom && g.zaehlerNeuStrom !== null ? g.zaehlerNeuStrom : '',
                     g.hatStrom ? b.powerDiff.toFixed(1).replace('.', ',') : '',
-                    g.hatStrom ? (b.powerCost + b.powerBase + b.powerLossCost).toFixed(2).replace('.', ',') : '',
+                    g.hatStrom ? pGross.toFixed(2).replace('.', ',') : '',
                     b.total.toFixed(2).replace('.', ','),
-                    g.zahlungStatus || 'offen',
+                    g.hatWasser ? (g.zahlungStatusWasser || g.zahlungStatus || 'offen') : '-',
+                    g.hatStrom ? (g.zahlungStatusStrom || g.zahlungStatus || 'offen') : '-',
                     g.zahlungMethode || '',
                     g.zahlungNotiz || ''
                 ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(';');
@@ -2390,6 +2413,10 @@
             const nextYear = String((parseInt(curYear, 10) || 2024) + 1);
             const archId = `year_${curYear}_${type}`;
 
+            if (!confirm(`Möchtest du das ${isW ? 'Wasser' : 'Strom'}-Jahr ${curYear} wirklich abschließen, archivieren und das neue Jahr ${nextYear} starten?`)) {
+                return;
+            }
+
             try {
                 // 1. Nur das gewählte Medium (Wasser ODER Strom) als Schnappschuss archivieren
                 const snapshotGardens = {};
@@ -2498,11 +2525,12 @@
                 showToast("Fehler beim Speichern.", true);
             }
         };
-        window.downloadInvoicePDF = function(mode = 'gesamt') {
+        window.downloadInvoicePDF = function(mode = 'gesamt', overrideGardenId = null) {
             if (!window.jspdf || !window.jspdf.jsPDF) {
                 return showToast("PDF-Bibliothek konnte nicht geladen werden.", true);
             }
-            const g = gardens.find(x => x.id === selectedGardenId);
+            const targetId = overrideGardenId || selectedGardenId;
+            const g = gardens.find(x => x.id === targetId);
             if (!g) return showToast("Kein Garten ausgewählt.", true);
 
             const includeWater = mode === 'wasser' || mode === 'gesamt';
