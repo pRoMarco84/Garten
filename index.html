@@ -1431,10 +1431,18 @@
 
             const waterSubSum = activeGardens.reduce((sum, x) => {
                 if (!x.hatWasser || x.zaehlerNeuWasser === null || x.zaehlerNeuWasser === undefined) return sum;
+                if (x.wasserWechsel) {
+                    return sum + Math.max(0, Number(x.wasserAltEnde || 0) - Number(x.zaehlerAltWasser || 0))
+                               + Math.max(0, Number(x.zaehlerNeuWasser) - Number(x.wasserNeuStart || 0));
+                }
                 return sum + Math.max(0, Number(x.zaehlerNeuWasser) - Number(x.zaehlerAltWasser || 0));
             }, 0);
             const powerSubSum = activeGardens.reduce((sum, x) => {
                 if (!x.hatStrom || x.zaehlerNeuStrom === null || x.zaehlerNeuStrom === undefined) return sum;
+                if (x.stromWechsel) {
+                    return sum + Math.max(0, Number(x.stromAltEnde || 0) - Number(x.zaehlerAltStrom || 0))
+                               + Math.max(0, Number(x.zaehlerNeuStrom) - Number(x.stromNeuStart || 0));
+                }
                 return sum + Math.max(0, Number(x.zaehlerNeuStrom) - Number(x.zaehlerAltStrom || 0));
             }, 0);
 
