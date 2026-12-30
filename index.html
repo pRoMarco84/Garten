@@ -1255,6 +1255,8 @@
             document.getElementById('userView').classList.remove('hidden');
             document.getElementById('headerSessionControls').classList.remove('hidden');
             document.getElementById('headerUserBadge').textContent = `Garten ${g.gartenNr} – ${g.name}`;
+            selectedUserArchiveYear = 'current';
+            renderUserYearSelect();
             renderUserView();
         };
 
@@ -1675,9 +1677,13 @@
                 ? (arch?.periode || viewSettings.periode || '2024')
                 : (settings.periode || '2026');
 
-            // Ein archiviertes Jahr ist bereits abgeschlossen -> immer anzeigen!
-            const waterReleased = isArchive ? true : !!(viewSettings.wasserFreigegeben ?? viewSettings.abrechnungFreigegeben);
-            const powerReleased = isArchive ? true : !!(viewSettings.stromFreigegeben ?? viewSettings.abrechnungFreigegeben);
+            // Ein archiviertes Jahr zeigt nur das jeweils archivierte Medium (Wasser oder Strom)
+            const waterReleased = isArchive
+                ? (!arch?.typ || arch.typ === 'wasser')
+                : !!(viewSettings.wasserFreigegeben ?? viewSettings.abrechnungFreigegeben);
+            const powerReleased = isArchive
+                ? (!arch?.typ || arch.typ === 'strom')
+                : !!(viewSettings.stromFreigegeben ?? viewSettings.abrechnungFreigegeben);
             const anyReleased = (viewData.hatWasser && waterReleased) || (viewData.hatStrom && powerReleased);
 
             const wRate = Number(viewSettings.wasserMwstProzent ?? viewSettings.mwstProzent ?? 19);
@@ -2345,9 +2351,31 @@
         function renderUserYearSelect() {
             const sel = document.getElementById('userYearSelect');
             if (!sel) return;
+
+            const g = gardens.find(x => x.id === selectedGardenId);
             const curYear = settings.periode || '2024';
-            sel.innerHTML = `<option value="current">${curYear} (aktuell)</option>` +
-                archives.map(a => `<option value="${a.id}">${a.periode} (archiviert)</option>`).join('');
+
+            const visibleArchives = archives.filter(a => {
+                if (!g) return false;
+                const archGarden = a.gardens && a.gardens[g.id];
+                if (a.typ === 'strom') {
+                    return !!(archGarden ? archGarden.hatStrom : g.hatStrom);
+                }
+                if (a.typ === 'wasser') {
+                    return !!(archGarden ? archGarden.hatWasser : g.hatWasser);
+                }
+                return true;
+            });
+
+            if (selectedUserArchiveYear !== 'current' && !visibleArchives.some(a => a.id === selectedUserArchiveYear)) {
+                selectedUserArchiveYear = 'current';
+            }
+
+            const optionsHtml = [`<option value="current">${curYear}</option>`].concat(
+                visibleArchives.map(a => `<option value="${a.id}">${a.periode}</option>`)
+            );
+
+            sel.innerHTML = optionsHtml.join('');
             sel.value = selectedUserArchiveYear;
         }
 
