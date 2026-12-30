@@ -135,8 +135,12 @@
                         <div>
                             <label for="loginGardenPin" class="block text-xs font-semibold text-sage-900 mb-1.5">Persönliche 4-stellige PIN</label>
                             <input type="password" id="loginGardenPin" inputmode="numeric" maxlength="4" placeholder="z. B. 1001" required class="w-full bg-sage-50 border border-sage-300 text-slate-900 text-lg tracking-widest font-bold text-center rounded-xl focus:ring-2 focus:ring-sage-500 focus:border-sage-500 p-3 outline-none transition">
-                            <p class="text-[11px] text-slate-500 mt-1.5">PIN vergessen? Bitte kurz beim Verwalter melden.</p>
+                            <p class="text-[11px] text-slate-500 mt-1.5">PIN vergessen? Bitte kurz bei Marco melden.</p>
                         </div>
+                        <label class="flex items-center gap-2 cursor-pointer text-xs text-slate-700 select-none">
+                            <input type="checkbox" id="loginRememberMe" checked class="w-4 h-4 text-sage-600 rounded">
+                            Auf diesem Gerät eingeloggt bleiben
+                        </label>
                         <button type="submit" class="w-full bg-sage-600 hover:bg-sage-700 active:scale-[0.99] text-white font-semibold py-3 rounded-xl shadow-sm transition flex items-center justify-center gap-2">
                             <i data-lucide="log-in" class="w-4 h-4"></i>
                             Anmelden
@@ -177,8 +181,24 @@
             <!-- Inhalte für gewählten Garten -->
             <div id="userContent" class="space-y-6">
 
+                <!-- Schnellsprung-Leiste für Mobilgeräte -->
+                <div class="grid grid-cols-3 gap-2">
+                    <button type="button" onclick="document.getElementById('userSectionTasks')?.scrollIntoView({ behavior: 'smooth', block: 'start' })" class="bg-white hover:bg-sage-50 border border-sage-200 text-sage-800 rounded-xl py-2.5 px-2 text-xs font-semibold shadow-sm flex items-center justify-center gap-1.5 transition">
+                        <i data-lucide="calendar" class="w-3.5 h-3.5 text-sage-600"></i>
+                        Termine
+                    </button>
+                    <button type="button" onclick="document.getElementById('userSectionMeters')?.scrollIntoView({ behavior: 'smooth', block: 'start' })" class="bg-white hover:bg-blue-50 border border-blue-200 text-blue-800 rounded-xl py-2.5 px-2 text-xs font-semibold shadow-sm flex items-center justify-center gap-1.5 transition">
+                        <i data-lucide="gauge" class="w-3.5 h-3.5 text-blue-600"></i>
+                        Zähler
+                    </button>
+                    <button type="button" onclick="document.getElementById('userSectionBilling')?.scrollIntoView({ behavior: 'smooth', block: 'start' })" class="bg-white hover:bg-amber-50 border border-amber-200 text-amber-800 rounded-xl py-2.5 px-2 text-xs font-semibold shadow-sm flex items-center justify-center gap-1.5 transition">
+                        <i data-lucide="receipt" class="w-3.5 h-3.5 text-amber-600"></i>
+                        Rechnung
+                    </button>
+                </div>
+
                 <!-- 1.1 Termine & Aufgaben -->
-                <div class="bg-white rounded-2xl p-5 shadow-sm border border-sage-200 space-y-3">
+                <div id="userSectionTasks" class="bg-white rounded-2xl p-5 shadow-sm border border-sage-200 space-y-3 scroll-mt-24">
                     <h2 class="font-bold text-sage-900 flex items-center gap-2 border-b border-sage-100 pb-3">
                         <i data-lucide="calendar" class="w-5 h-5 text-sage-600"></i>
                         Termine & Aufgaben
@@ -189,7 +209,7 @@
                 </div>
 
                 <!-- 1.2 Zählerstände -->
-                <div class="bg-white rounded-2xl p-5 shadow-sm border border-sage-200 space-y-4">
+                <div id="userSectionMeters" class="bg-white rounded-2xl p-5 shadow-sm border border-sage-200 space-y-4 scroll-mt-24">
                     <h2 class="font-bold text-sage-900 flex items-center gap-2 border-b border-sage-100 pb-3">
                         <i data-lucide="gauge" class="w-5 h-5 text-sage-600"></i>
                         Zählerstände erfassen
@@ -202,9 +222,24 @@
                                 <i data-lucide="droplets" class="w-4 h-4 text-blue-600"></i>
                                 Wasserzähler – Jahr <span id="userWaterYearLabel">2024</span>
                             </span>
-                            <span class="text-xs font-medium bg-white text-blue-800 px-2.5 py-1 rounded-full border border-blue-200">
-                                Vorjahr: <span id="userWaterOld">0</span> m³
-                            </span>
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs font-medium bg-white text-blue-800 px-2.5 py-1 rounded-full border border-blue-200">
+                                    Vorjahr: <span id="userWaterOld">0</span> m³
+                                </span>
+                                <button type="button" id="btnToggleWaterReplace" onclick="toggleUserMeterReplace('wasser')" class="text-[11px] font-semibold bg-white hover:bg-blue-100 text-blue-700 px-2.5 py-1 rounded-full border border-blue-200 transition">
+                                    Zählerwechsel?
+                                </button>
+                            </div>
+                        </div>
+                        <div id="userWaterReplaceBox" class="hidden grid grid-cols-2 gap-3 bg-white/80 p-3 rounded-xl border border-blue-200">
+                            <div>
+                                <label class="block text-[11px] font-medium text-slate-600 mb-1">Endstand alter Zähler (m³)</label>
+                                <input type="number" step="0.01" inputmode="decimal" id="inputWaterOldEnd" oninput="updateLiveConsumption()" placeholder="z. B. 145.20" class="w-full bg-white border border-blue-200 rounded-lg p-2 text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-medium text-slate-600 mb-1">Startstand neuer Zähler</label>
+                                <input type="number" step="0.01" inputmode="decimal" id="inputWaterNewStart" oninput="updateLiveConsumption()" value="0" class="w-full bg-white border border-blue-200 rounded-lg p-2 text-sm">
+                            </div>
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
                             <div>
@@ -216,6 +251,7 @@
                                 <span class="font-bold text-blue-700"><span id="liveWaterDiff">0.00</span> m³</span>
                             </div>
                         </div>
+                        <p id="warnWaterLower" class="hidden text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-1.5">⚠️ Der neue Wasserzählerstand liegt unter dem Vorjahresstand – bitte kurz prüfen!</p>
                         <!-- Foto-Upload Wasser -->
                         <div class="pt-1">
                             <label class="block text-xs font-medium text-slate-600 mb-1.5">Foto vom Wasserzähler (optional)</label>
@@ -240,9 +276,24 @@
                                 <i data-lucide="zap" class="w-4 h-4 text-amber-500"></i>
                                 Stromzähler – Jahr <span id="userPowerYearLabel">2025</span>
                             </span>
-                            <span class="text-xs font-medium bg-white text-amber-800 px-2.5 py-1 rounded-full border border-amber-200">
-                                Vorjahr: <span id="userPowerOld">0</span> kWh
-                            </span>
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs font-medium bg-white text-amber-800 px-2.5 py-1 rounded-full border border-amber-200">
+                                    Vorjahr: <span id="userPowerOld">0</span> kWh
+                                </span>
+                                <button type="button" id="btnTogglePowerReplace" onclick="toggleUserMeterReplace('strom')" class="text-[11px] font-semibold bg-white hover:bg-amber-100 text-amber-700 px-2.5 py-1 rounded-full border border-amber-200 transition">
+                                    Zählerwechsel?
+                                </button>
+                            </div>
+                        </div>
+                        <div id="userPowerReplaceBox" class="hidden grid grid-cols-2 gap-3 bg-white/80 p-3 rounded-xl border border-amber-200">
+                            <div>
+                                <label class="block text-[11px] font-medium text-slate-600 mb-1">Endstand alter Zähler (kWh)</label>
+                                <input type="number" step="0.1" inputmode="decimal" id="inputPowerOldEnd" oninput="updateLiveConsumption()" placeholder="z. B. 890.5" class="w-full bg-white border border-amber-200 rounded-lg p-2 text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-medium text-slate-600 mb-1">Startstand neuer Zähler</label>
+                                <input type="number" step="0.1" inputmode="decimal" id="inputPowerNewStart" oninput="updateLiveConsumption()" value="0" class="w-full bg-white border border-amber-200 rounded-lg p-2 text-sm">
+                            </div>
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
                             <div>
@@ -254,6 +305,7 @@
                                 <span class="font-bold text-amber-700"><span id="livePowerDiff">0.0</span> kWh</span>
                             </div>
                         </div>
+                        <p id="warnPowerLower" class="hidden text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-1.5">⚠️ Der neue Stromzählerstand liegt unter dem Vorjahresstand – bitte kurz prüfen!</p>
                         <!-- Foto-Upload Strom -->
                         <div class="pt-1">
                             <label class="block text-xs font-medium text-slate-600 mb-1.5">Foto vom Stromzähler (optional)</label>
@@ -281,7 +333,7 @@
                 </div>
 
                 <!-- 1.3 Abrechnung & Zahlung -->
-                <div class="bg-white rounded-2xl p-5 shadow-sm border border-sage-200 space-y-4">
+                <div id="userSectionBilling" class="bg-white rounded-2xl p-5 shadow-sm border border-sage-200 space-y-4 scroll-mt-24">
                     <div class="flex items-center justify-between border-b border-sage-100 pb-3">
                         <h2 class="font-bold text-sage-900 flex items-center gap-2">
                             <i data-lucide="receipt" class="w-5 h-5 text-sage-600"></i>
@@ -298,8 +350,8 @@
                     </div>
 
 <div id="userBillingContent" class="hidden space-y-4">
-                    <div class="bg-sage-50 rounded-xl p-4 space-y-2 text-sm">
-                        <div id="billWaterRow" class="space-y-1">
+                    <div class="space-y-3 text-sm">
+                        <div id="billWaterRow" class="bg-blue-50/70 rounded-xl p-3.5 border border-blue-200 space-y-1.5">
                             <div class="flex justify-between text-slate-600">
                                 <span>Wasserverbrauch (<span id="billWaterM3">0</span> m³ × <span id="billWaterPrice">0,00</span> €)</span>
                                 <span class="font-medium text-slate-800" id="billWaterCost">0,00 €</span>
@@ -321,7 +373,7 @@
                                 Wasser-Rechnung als PDF
                             </button>
                         </div>
-                        <div id="billPowerRow" class="space-y-1 pt-3 border-t border-sage-200 hidden">
+                        <div id="billPowerRow" class="bg-amber-50/70 rounded-xl p-3.5 border border-amber-200 space-y-1.5 hidden">
                             <div class="flex justify-between text-slate-600">
                                 <span>Stromverbrauch (<span id="billPowerKwh">0</span> kWh × <span id="billPowerPrice">0,00</span> €)</span>
                                 <span class="font-medium text-slate-800" id="billPowerCost">0,00 €</span>
@@ -343,9 +395,11 @@
                                 Strom-Rechnung als PDF
                             </button>
                         </div>
-                        <div class="flex justify-between items-center pt-3 border-t border-sage-300 text-base font-bold text-sage-900">
+                        <div class="bg-sage-100 rounded-xl p-3.5 border border-sage-300 flex justify-between items-center text-base font-bold text-sage-900">
                             <span>Gesamtbetrag (freigegeben)</span>
                             <span id="billTotal" class="text-lg">0,00 €</span>
+                        </div>
+                    </div>
                         </div>
                     </div>
 
@@ -356,7 +410,26 @@
                             Gesamt-Rechnung als PDF herunterladen
                         </button>
                     </div>
-                    
+
+                    <!-- Zahlungsdaten zum Kopieren -->
+                    <div id="userPayDetailsBox" class="bg-sage-50 rounded-xl border border-sage-200 p-3.5 space-y-2 text-xs">
+                        <p class="font-bold text-sage-900">Zahlungsdaten (zum einfachen Kopieren)</p>
+                        <div id="userIbanRow" class="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-lg border border-sage-200">
+                            <div class="truncate">
+                                <span class="text-slate-500 block text-[10px]">IBAN</span>
+                                <span id="userIbanText" class="font-mono font-semibold text-sage-900"></span>
+                            </div>
+                            <button type="button" onclick="copyTextValue(document.getElementById('userIbanText').textContent, 'IBAN kopiert!')" class="px-2.5 py-1.5 rounded-lg bg-sage-100 hover:bg-sage-200 text-sage-800 font-semibold shrink-0 transition">Kopieren</button>
+                        </div>
+                        <div id="userPaypalRow" class="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-lg border border-sage-200">
+                            <div class="truncate">
+                                <span class="text-slate-500 block text-[10px]">PayPal</span>
+                                <span id="userPaypalText" class="font-semibold text-sage-900"></span>
+                            </div>
+                            <button type="button" onclick="copyTextValue(document.getElementById('userPaypalText').textContent, 'PayPal kopiert!')" class="px-2.5 py-1.5 rounded-lg bg-sage-100 hover:bg-sage-200 text-sage-800 font-semibold shrink-0 transition">Kopieren</button>
+                        </div>
+                    </div>
+                
                     <!-- Zahlung melden Bereich -->
                     <div id="paymentReportBox" class="bg-white rounded-xl border border-sage-200 p-4 space-y-3">
                         <h3 class="text-sm font-semibold text-sage-900">Zahlung melden</h3>
@@ -499,6 +572,16 @@
 
                 <!-- Automatische Erinnerungs-Boxen (Zähler offen / Zahlung offen) -->
                 <div id="adminReminderBoxes" class="grid grid-cols-1 lg:grid-cols-2 gap-3 hidden"></div>
+
+                <!-- Such- & Filterleiste -->
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button" onclick="setAdminOverviewFilter('all')" data-ov-filter="all" class="ov-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-sage-700 text-white transition">Alle</button>
+                        <button type="button" onclick="setAdminOverviewFilter('meter_open')" data-ov-filter="meter_open" class="ov-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-white text-slate-700 border border-sage-200 hover:bg-sage-50 transition">Zähler offen</button>
+                        <button type="button" onclick="setAdminOverviewFilter('pay_open')" data-ov-filter="pay_open" class="ov-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-white text-slate-700 border border-sage-200 hover:bg-sage-50 transition">Zahlung offen</button>
+                    </div>
+                    <input type="text" id="adminOverviewSearch" oninput="renderAdminOverview()" placeholder="Garten oder Name suchen..." class="bg-white border border-sage-200 rounded-xl px-3 py-1.5 text-xs outline-none focus:ring-2 focus:ring-sage-500 w-full sm:w-56">
+                </div>
                 
                 <!-- Tabelle -->
                 <div class="bg-white rounded-2xl border border-sage-200 shadow-sm overflow-hidden">
@@ -1107,6 +1190,17 @@
         let currentSessionRole = null;
         let selectedGardenId = '';
         let currentOverviewMode = 'wasser'; // 'wasser' oder 'strom'
+        let currentOverviewFilter = 'all'; // 'all' | 'meter_open' | 'pay_open'
+        window.setAdminOverviewFilter = function(f) {
+            currentOverviewFilter = f;
+            document.querySelectorAll('.ov-filter-btn').forEach(b => {
+                const active = b.dataset.ovFilter === f;
+                b.className = active
+                    ? 'ov-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-sage-700 text-white transition'
+                    : 'ov-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-white text-slate-700 border border-sage-200 hover:bg-sage-50 transition';
+            });
+            renderAdminOverview();
+        };
         let editTempWaterPhoto = '';
         let editTempPowerPhoto = '';
         let userTempWaterPhoto = '';
@@ -1199,6 +1293,20 @@
 
                 if (!initialized) {
                     initialized = true;
+                    const rememberedId = localStorage.getItem('garten_remember_id');
+                    const remG = rememberedId ? gardens.find(x => x.id === rememberedId) : null;
+                    if (remG && !currentSessionRole) {
+                        currentSessionRole = 'garden';
+                        selectedGardenId = remG.id;
+                        document.getElementById('loginView').classList.add('hidden');
+                        document.getElementById('adminView').classList.add('hidden');
+                        document.getElementById('userView').classList.remove('hidden');
+                        document.getElementById('headerSessionControls').classList.remove('hidden');
+                        document.getElementById('headerUserBadge').textContent = `Garten ${remG.gartenNr} – ${remG.name}`;
+                        selectedUserArchiveYear = 'current';
+                        renderUserYearSelect();
+                        renderUserView();
+                    }
                     document.getElementById('loadingOverlay').classList.add('hidden');
                     lucide.createIcons();
                 }
@@ -1261,6 +1369,11 @@
             currentSessionRole = 'garden';
             selectedGardenId = g.id;
             document.getElementById('loginView').classList.add('hidden');
+            if (document.getElementById('loginRememberMe')?.checked) {
+                localStorage.setItem('garten_remember_id', g.id);
+            } else {
+                localStorage.removeItem('garten_remember_id');
+            }
             document.getElementById('adminView').classList.add('hidden');
             document.getElementById('userView').classList.remove('hidden');
             document.getElementById('headerSessionControls').classList.remove('hidden');
@@ -1290,6 +1403,7 @@
         };
 
         window.logout = function() {
+            localStorage.removeItem('garten_remember_id');
             currentSessionRole = null;
             selectedGardenId = '';
             document.getElementById('loginGardenPin').value = '';
@@ -1324,12 +1438,26 @@
                 return sum + Math.max(0, Number(x.zaehlerNeuStrom) - Number(x.zaehlerAltStrom || 0));
             }, 0);
 
-            const waterDiff = g.hatWasser && g.zaehlerNeuWasser !== null && g.zaehlerNeuWasser !== undefined
-                ? Math.max(0, Number(g.zaehlerNeuWasser) - Number(g.zaehlerAltWasser || 0))
-                : 0;
-            const powerDiff = g.hatStrom && g.zaehlerNeuStrom !== null && g.zaehlerNeuStrom !== undefined
-                ? Math.max(0, Number(g.zaehlerNeuStrom) - Number(g.zaehlerAltStrom || 0))
-                : 0;
+            let waterDiff = 0;
+            if (g.hatWasser && g.zaehlerNeuWasser !== null && g.zaehlerNeuWasser !== undefined) {
+                if (g.wasserWechsel) {
+                    const oldPart = Math.max(0, Number(g.wasserAltEnde || 0) - Number(g.zaehlerAltWasser || 0));
+                    const newPart = Math.max(0, Number(g.zaehlerNeuWasser) - Number(g.wasserNeuStart || 0));
+                    waterDiff = oldPart + newPart;
+                } else {
+                    waterDiff = Math.max(0, Number(g.zaehlerNeuWasser) - Number(g.zaehlerAltWasser || 0));
+                }
+            }
+            let powerDiff = 0;
+            if (g.hatStrom && g.zaehlerNeuStrom !== null && g.zaehlerNeuStrom !== undefined) {
+                if (g.stromWechsel) {
+                    const oldPart = Math.max(0, Number(g.stromAltEnde || 0) - Number(g.zaehlerAltStrom || 0));
+                    const newPart = Math.max(0, Number(g.zaehlerNeuStrom) - Number(g.stromNeuStart || 0));
+                    powerDiff = oldPart + newPart;
+                } else {
+                    powerDiff = Math.max(0, Number(g.zaehlerNeuStrom) - Number(g.zaehlerAltStrom || 0));
+                }
+            }
 
             const waterCost = g.hatWasser ? waterDiff * Number(settings.wasserPreisProM3 || 0) : 0;
             const powerCost = g.hatStrom ? powerDiff * Number(settings.stromPreisProKwh || 0) : 0;
@@ -1364,7 +1492,19 @@
             if (!tbody) return;
             const isW = currentOverviewMode === 'wasser';
             const activeYear = isW ? (settings.wasserPeriode || settings.periode || '2024') : (settings.stromPeriode || settings.periode || '2025');
-            const filteredGardens = gardens.filter(g => isW ? !!g.hatWasser : !!g.hatStrom);
+            const searchQ = (document.getElementById('adminOverviewSearch')?.value || '').trim().toLowerCase();
+            const filteredGardens = gardens.filter(g => {
+                if (isW ? !g.hatWasser : !g.hatStrom) return false;
+                if (searchQ && !`${g.gartenNr} ${g.name || ''}`.toLowerCase().includes(searchQ)) return false;
+                if (currentOverviewFilter === 'meter_open') {
+                    return isW ? (g.zaehlerNeuWasser === null || g.zaehlerNeuWasser === undefined) : (g.zaehlerNeuStrom === null || g.zaehlerNeuStrom === undefined);
+                }
+                if (currentOverviewFilter === 'pay_open') {
+                    const st = isW ? (g.zahlungStatusWasser || g.zahlungStatus || 'offen') : (g.zahlungStatusStrom || g.zahlungStatus || 'offen');
+                    return st !== 'bestaetigt';
+                }
+                return true;
+            });
 
             const banner = document.getElementById('overviewBanner');
             if (banner) {
@@ -1751,6 +1891,18 @@
             if (waterNewEl) waterNewEl.value = g.zaehlerNeuWasser ?? '';
             const powerNewEl = document.getElementById('inputPowerNew');
             if (powerNewEl) powerNewEl.value = g.zaehlerNeuStrom ?? '';
+            userWaterReplaced = !!g.wasserWechsel;
+            userPowerReplaced = !!g.stromWechsel;
+            document.getElementById('userWaterReplaceBox')?.classList.toggle('hidden', !userWaterReplaced);
+            document.getElementById('userPowerReplaceBox')?.classList.toggle('hidden', !userPowerReplaced);
+            const wOldEndEl = document.getElementById('inputWaterOldEnd');
+            if (wOldEndEl) wOldEndEl.value = g.wasserAltEnde ?? '';
+            const wNewStartEl = document.getElementById('inputWaterNewStart');
+            if (wNewStartEl) wNewStartEl.value = g.wasserNeuStart ?? 0;
+            const pOldEndEl = document.getElementById('inputPowerOldEnd');
+            if (pOldEndEl) pOldEndEl.value = g.stromAltEnde ?? '';
+            const pNewStartEl = document.getElementById('inputPowerNewStart');
+            if (pNewStartEl) pNewStartEl.value = g.stromNeuStart ?? 0;
             userTempWaterPhoto = g.fotoWasserUrl || '';
             userTempPowerPhoto = g.fotoStromUrl || '';
             updateUserPhotoPreview('wasser', userTempWaterPhoto);
@@ -1786,6 +1938,13 @@
             document.getElementById('userBillingContent').classList.toggle('hidden', !anyReleased);
             document.getElementById('userPdfLockedBox').classList.toggle('hidden', anyReleased);
             document.getElementById('userPaymentBadge').classList.toggle('hidden', !anyReleased);
+            const ibanTxt = viewSettings.verwalterIban || '';
+            const ppTxt = viewSettings.verwalterPaypal || '';
+            document.getElementById('userIbanText').textContent = ibanTxt;
+            document.getElementById('userPaypalText').textContent = ppTxt;
+            document.getElementById('userIbanRow').classList.toggle('hidden', !ibanTxt);
+            document.getElementById('userPaypalRow').classList.toggle('hidden', !ppTxt);
+            document.getElementById('userPayDetailsBox').classList.toggle('hidden', !ibanTxt && !ppTxt);
             const pdfAllBox = document.getElementById('userPdfReleasedBox');
             if (pdfAllBox) pdfAllBox.classList.toggle('hidden', !((viewData.hatWasser ? waterReleased : true) && (viewData.hatStrom ? powerReleased : true)));
             const utList = document.getElementById('userTasksList');
@@ -1862,6 +2021,25 @@
             updateUserPhotoPreview(type, '');
         };
 
+        let userWaterReplaced = false;
+        let userPowerReplaced = false;
+
+        window.toggleUserMeterReplace = function(type) {
+            const isW = type === 'wasser';
+            if (isW) {
+                userWaterReplaced = !userWaterReplaced;
+                document.getElementById('userWaterReplaceBox')?.classList.toggle('hidden', !userWaterReplaced);
+                const btn = document.getElementById('btnToggleWaterReplace');
+                if (btn) btn.classList.toggle('bg-blue-200', userWaterReplaced);
+            } else {
+                userPowerReplaced = !userPowerReplaced;
+                document.getElementById('userPowerReplaceBox')?.classList.toggle('hidden', !userPowerReplaced);
+                const btn = document.getElementById('btnTogglePowerReplace');
+                if (btn) btn.classList.toggle('bg-amber-200', userPowerReplaced);
+            }
+            updateLiveConsumption();
+        };
+
         window.updateLiveConsumption = function() {
             const g = gardens.find(x => x.id === selectedGardenId);
             if (!g) return;
@@ -1869,15 +2047,37 @@
             const waterDiffEl = document.getElementById('liveWaterDiff');
             if (waterInput && waterDiffEl) {
                 const val = waterInput.value;
-                const diff = val !== '' ? Math.max(0, Number(val) - Number(g.zaehlerAltWasser || 0)) : 0;
-                waterDiffEl.textContent = fmtNum(diff, 2);
+                const oldW = Number(g.zaehlerAltWasser || 0);
+                if (userWaterReplaced) {
+                    const oldEnd = Number(document.getElementById('inputWaterOldEnd')?.value || 0);
+                    const newStart = Number(document.getElementById('inputWaterNewStart')?.value || 0);
+                    const part1 = oldEnd > 0 ? Math.max(0, oldEnd - oldW) : 0;
+                    const part2 = val !== '' ? Math.max(0, Number(val) - newStart) : 0;
+                    waterDiffEl.textContent = fmtNum(part1 + part2, 2);
+                    document.getElementById('warnWaterLower')?.classList.toggle('hidden', !(val !== '' && Number(val) < newStart));
+                } else {
+                    const diff = val !== '' ? Math.max(0, Number(val) - oldW) : 0;
+                    waterDiffEl.textContent = fmtNum(diff, 2);
+                    document.getElementById('warnWaterLower')?.classList.toggle('hidden', !(val !== '' && Number(val) < oldW));
+                }
             }
             const powerInput = document.getElementById('inputPowerNew');
             const powerDiffEl = document.getElementById('livePowerDiff');
             if (powerInput && powerDiffEl) {
                 const val = powerInput.value;
-                const diff = val !== '' ? Math.max(0, Number(val) - Number(g.zaehlerAltStrom || 0)) : 0;
-                powerDiffEl.textContent = fmtNum(diff, 1);
+                const oldP = Number(g.zaehlerAltStrom || 0);
+                if (userPowerReplaced) {
+                    const oldEnd = Number(document.getElementById('inputPowerOldEnd')?.value || 0);
+                    const newStart = Number(document.getElementById('inputPowerNewStart')?.value || 0);
+                    const part1 = oldEnd > 0 ? Math.max(0, oldEnd - oldP) : 0;
+                    const part2 = val !== '' ? Math.max(0, Number(val) - newStart) : 0;
+                    powerDiffEl.textContent = fmtNum(part1 + part2, 1);
+                    document.getElementById('warnPowerLower')?.classList.toggle('hidden', !(val !== '' && Number(val) < newStart));
+                } else {
+                    const diff = val !== '' ? Math.max(0, Number(val) - oldP) : 0;
+                    powerDiffEl.textContent = fmtNum(diff, 1);
+                    document.getElementById('warnPowerLower')?.classList.toggle('hidden', !(val !== '' && Number(val) < oldP));
+                }
             }
         };
 
@@ -1896,10 +2096,16 @@
                     const wNewVal = waterInput ? waterInput.value : '';
                     updateData.zaehlerNeuWasser = wNewVal !== '' ? Number(wNewVal) : null;
                     updateData.fotoWasserUrl = userTempWaterPhoto;
+                    updateData.wasserWechsel = userWaterReplaced;
+                    updateData.wasserAltEnde = userWaterReplaced && document.getElementById('inputWaterOldEnd')?.value !== '' ? Number(document.getElementById('inputWaterOldEnd').value) : null;
+                    updateData.wasserNeuStart = userWaterReplaced ? Number(document.getElementById('inputWaterNewStart')?.value || 0) : null;
                 }
                 if (g.hatStrom && (g.zaehlerNeuStrom === null || g.zaehlerNeuStrom === undefined)) {
                     updateData.zaehlerNeuStrom = pNewVal !== '' ? Number(pNewVal) : null;
                     updateData.fotoStromUrl = userTempPowerPhoto;
+                    updateData.stromWechsel = userPowerReplaced;
+                    updateData.stromAltEnde = userPowerReplaced && document.getElementById('inputPowerOldEnd')?.value !== '' ? Number(document.getElementById('inputPowerOldEnd').value) : null;
+                    updateData.stromNeuStart = userPowerReplaced ? Number(document.getElementById('inputPowerNewStart')?.value || 0) : null;
                 }
                 await updateDoc(doc(gardensCol(), g.id), updateData);
                 showToast("Zählerstände & Fotos gespeichert!");
@@ -2450,12 +2656,18 @@
                         updateData.zaehlerNeuWasser = null;
                         updateData.fotoWasserUrl = '';
                         updateData.zahlungStatusWasser = 'offen';
+                        updateData.wasserWechsel = false;
+                        updateData.wasserAltEnde = null;
+                        updateData.wasserNeuStart = null;
                     }
                     if (!isW && g.hatStrom) {
                         updateData.zaehlerAltStrom = g.zaehlerNeuStrom !== null ? Number(g.zaehlerNeuStrom) : (g.zaehlerAltStrom ?? 0);
                         updateData.zaehlerNeuStrom = null;
                         updateData.fotoStromUrl = '';
                         updateData.zahlungStatusStrom = 'offen';
+                        updateData.stromWechsel = false;
+                        updateData.stromAltEnde = null;
+                        updateData.stromNeuStart = null;
                     }
                     if (Object.keys(updateData).length > 0) {
                         await updateDoc(doc(gardensCol(), g.id), updateData);
@@ -2572,7 +2784,11 @@
             if (includeWater && d.hatWasser) {
                 pdf.setFontSize(11); pdf.text('Wasser', 14, y); y += 6;
                 pdf.setFontSize(10);
-                pdf.text(`Zählerstand: ${d.zaehlerAltWasser ?? 0} m³ -> ${d.zaehlerNeuWasser ?? '-'} m³ (Verbrauch: ${fmtNum(d.waterDiff, 2)} m³)`, 18, y); y += 5;
+                if (d.wasserWechsel) {
+                    pdf.text(`Alter Zähler: ${d.zaehlerAltWasser ?? 0} m³ -> ${d.wasserAltEnde ?? '-'} m³ | Neuer Zähler: ${d.wasserNeuStart ?? 0} m³ -> ${d.zaehlerNeuWasser ?? '-'} m³ (Gesamt: ${fmtNum(d.waterDiff, 2)} m³)`, 18, y); y += 5;
+                } else {
+                    pdf.text(`Zählerstand: ${d.zaehlerAltWasser ?? 0} m³ -> ${d.zaehlerNeuWasser ?? '-'} m³ (Verbrauch: ${fmtNum(d.waterDiff, 2)} m³)`, 18, y); y += 5;
+                }
                 pdf.text(`Verbrauchskosten (${fmtNum(d.waterDiff, 2)} m³ × ${fmtNum(s.wasserPreisProM3, 2)} €)`, 18, y);
                 pdf.text(fmtEur(d.waterCost), 196, y, { align: 'right' }); y += 5;
                 const wBaseTotal = Number(s.wasserGrundgebuehr || 0);
@@ -2591,7 +2807,11 @@
             if (includePower && d.hatStrom) {
                 pdf.setFontSize(11); pdf.text('Strom', 14, y); y += 6;
                 pdf.setFontSize(10);
-                pdf.text(`Zählerstand: ${d.zaehlerAltStrom ?? 0} kWh -> ${d.zaehlerNeuStrom ?? '-'} kWh (Verbrauch: ${fmtNum(d.powerDiff, 1)} kWh)`, 18, y); y += 5;
+                if (d.stromWechsel) {
+                    pdf.text(`Alter Zähler: ${d.zaehlerAltStrom ?? 0} kWh -> ${d.stromAltEnde ?? '-'} kWh | Neuer Zähler: ${d.stromNeuStart ?? 0} kWh -> ${d.zaehlerNeuStrom ?? '-'} kWh (Gesamt: ${fmtNum(d.powerDiff, 1)} kWh)`, 18, y); y += 5;
+                } else {
+                    pdf.text(`Zählerstand: ${d.zaehlerAltStrom ?? 0} kWh -> ${d.zaehlerNeuStrom ?? '-'} kWh (Verbrauch: ${fmtNum(d.powerDiff, 1)} kWh)`, 18, y); y += 5;
+                }
                 pdf.text(`Verbrauchskosten (${fmtNum(d.powerDiff, 1)} kWh × ${fmtNum(s.stromPreisProKwh, 2)} €)`, 18, y);
                 pdf.text(fmtEur(d.powerCost), 196, y, { align: 'right' }); y += 5;
                 const pBaseTotal = Number(s.stromGrundgebuehr || 0);
@@ -2707,6 +2927,27 @@
                 showToast("Fehler beim Speichern.", true);
             }
         };
+
+        window.autoCalcUnitPrice = function(type) {
+            const isW = type === 'wasser';
+            const main = Number(document.getElementById(isW ? 'setWaterMain' : 'setPowerMain')?.value || 0);
+            const base = Number(document.getElementById(isW ? 'setWaterBase' : 'setPowerBase')?.value || 0);
+            const total = Number(document.getElementById(isW ? 'setWaterTotalCost' : 'setPowerTotalCost')?.value || 0);
+            const priceEl = document.getElementById(isW ? 'setWaterPrice' : 'setPowerPrice');
+
+            if (main <= 0) {
+                return showToast("Bitte zuerst den Hauptzähler-Verbrauch (> 0) angeben.", true);
+            }
+            if (total <= base) {
+                return showToast("Die Gesamtkosten müssen größer als die Grundgebühr sein.", true);
+            }
+            if (priceEl) {
+                priceEl.value = ((total - base) / main).toFixed(3);
+                if (typeof updateBillingCalcPreview === 'function') updateBillingCalcPreview();
+                showToast(`Preis pro ${isW ? 'm³' : 'kWh'} berechnet!`);
+            }
+        };
+        
         window.autoCalcTotalCost = function(type) {
             const isW = type === 'wasser';
             const main = Number(document.getElementById(isW ? 'setWaterMain' : 'setPowerMain')?.value || 0);
@@ -2784,6 +3025,12 @@
                 console.error(e);
                 showToast("Fehler beim Speichern des Passworts.", true);
             }
+        };
+        window.copyTextValue = function(text, msg = 'Kopiert!') {
+            if (!text) return;
+            navigator.clipboard.writeText(text.trim())
+                .then(() => showToast(msg))
+                .catch(() => showToast("Kopieren fehlgeschlagen.", true));
         };
         initApp();
     </script>
