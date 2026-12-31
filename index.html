@@ -1964,6 +1964,15 @@ const pTotalSum = filteredGardens.reduce((s, g) => {
             document.getElementById('billWaterPrice').textContent = fmtNum(wSettings.wasserPreisProM3 || 0, 2);
             document.getElementById('billWaterCost').textContent = fmtEur(wData.waterCost || 0);
             document.getElementById('billWaterBase').textContent = fmtEur(wData.waterBase || 0);
+            const wLossRow = document.getElementById('billWaterLossRow');
+            if (wLossRow) {
+                const hasWLoss = (wData.waterLossCost || 0) > 0;
+                wLossRow.classList.toggle('hidden', !hasWLoss);
+                if (hasWLoss) {
+                    document.getElementById('billWaterLossM3').textContent = fmtNum(wData.waterLossM3 || 0, 2);
+                    document.getElementById('billWaterLossCost').textContent = fmtEur(wData.waterLossCost || 0);
+                }
+            }
             const billWaterTotalEl = document.getElementById('billWaterTotal');
             if (billWaterTotalEl) billWaterTotalEl.textContent = fmtEur(wGross);
             const billPowerTotalEl = document.getElementById('billPowerTotal');
@@ -2048,6 +2057,15 @@ const pTotalSum = filteredGardens.reduce((s, g) => {
                 document.getElementById('billPowerPrice').textContent = fmtNum(pSettings.stromPreisProKwh || 0, 2);
                 document.getElementById('billPowerCost').textContent = fmtEur(pData.powerCost || 0);
                 document.getElementById('billPowerBase').textContent = fmtEur(pData.powerBase || 0);
+                const pLossRow = document.getElementById('billPowerLossRow');
+                if (pLossRow) {
+                    const hasPLoss = (pData.powerLossCost || 0) > 0;
+                    pLossRow.classList.toggle('hidden', !hasPLoss);
+                    if (hasPLoss) {
+                        document.getElementById('billPowerLossKwh').textContent = fmtNum(pData.powerLossKwh || 0, 2);
+                        document.getElementById('billPowerLossCost').textContent = fmtEur(pData.powerLossCost || 0);
+                    }
+                }
             } else {
                 document.getElementById('userPowerCard').classList.toggle('hidden', !g.hatStrom);
                 document.getElementById('billPowerRow').classList.add('hidden');
@@ -2324,17 +2342,31 @@ const pTotalSum = filteredGardens.reduce((s, g) => {
 
             try {
                 if (isArchive) {
-                    const arch = archives.find(a => a.id === selectedUserArchiveYear || String(a.jahr || a.year || '') === String(selectedUserArchiveYear));
-                    if (!arch) return showToast("Archiv-Jahr nicht gefunden.", true);
+                    const archWater = archives.find(a => (a.typ === 'wasser' || !a.typ) && String(a.periode || '').includes(selectedUserArchiveYear));
+                    const archPower = archives.find(a => (a.typ === 'strom' || !a.typ) && String(a.periode || '').includes(selectedUserArchiveYear));
 
-                    const updateArch = {};
-                    if (type === 'wasser' || type === 'gesamt') updateArch[`gardens.${g.id}.zahlungStatusWasser`] = 'gemeldet';
-                    if (type === 'strom' || type === 'gesamt') updateArch[`gardens.${g.id}.zahlungStatusStrom`] = 'gemeldet';
-                    updateArch[`gardens.${g.id}.zahlungMethode`] = method;
-                    updateArch[`gardens.${g.id}.zahlungNotiz`] = note;
-                    updateArch[`gardens.${g.id}.zahlungDatum`] = today;
+                    const updateCommon = {
+                        [`gardens.${g.id}.zahlungMethode`]: method,
+                        [`gardens.${g.id}.zahlungNotiz`]: note,
+                        [`gardens.${g.id}.zahlungDatum`]: today
+                    };
 
-                    await updateDoc(doc(archivesCol(), arch.id), updateArch);
+                    let updatedAny = false;
+                    if ((type === 'wasser' || type === 'gesamt') && archWater) {
+                        await updateDoc(doc(archivesCol(), archWater.id), {
+                            ...updateCommon,
+                            [`gardens.${g.id}.zahlungStatusWasser`]: 'gemeldet'
+                        });
+                        updatedAny = true;
+                    }
+                    if ((type === 'strom' || type === 'gesamt') && archPower) {
+                        await updateDoc(doc(archivesCol(), archPower.id), {
+                            ...updateCommon,
+                            [`gardens.${g.id}.zahlungStatusStrom`]: 'gemeldet'
+                        });
+                        updatedAny = true;
+                    }
+                    if (!updatedAny) return showToast("Archiv-Jahr nicht gefunden.", true);
                 } else {
                     const wStatus = (type === 'wasser' || type === 'gesamt') ? 'gemeldet' : (g.zahlungStatusWasser || g.zahlungStatus || 'offen');
                     const pStatus = (type === 'strom' || type === 'gesamt') ? 'gemeldet' : (g.zahlungStatusStrom || g.zahlungStatus || 'offen');
@@ -2973,11 +3005,18 @@ const pTotalSum = filteredGardens.reduce((s, g) => {
             const label = mode === 'wasser' ? 'Wasser-Abrechnung' : mode === 'strom' ? 'Strom-Abrechnung' : 'Abrechnung';
 
             const isArchive = selectedUserArchiveYear !== 'current';
-            const arch = isArchive
-    ? archives.find(a => a.id === selectedUserArchiveYear || String(a.jahr || a.year || '') === String(selectedUserArchiveYear))
-    : null;
+            const archWater = isArchive
+                ? archives.find(a => (a.typ === 'wasser' || !a.typ) && String(a.periode || '').includes(selectedUserArchiveYear))
+                : null;
+            const archPower = isArchive
+                ? archives.find(a => (a.typ === 'strom' || !a.typ) && String(a.periode || '').includes(selectedUserArchiveYear))
+                : null;
+            const arch = mode === 'strom' ? (archPower || archWater) : (archWater || archPower);
             const s = (arch && arch.settings) ? arch.settings : settings;
-            const d = (arch && arch.gardens && arch.gardens[g.id]) ? arch.gardens[g.id] : { ...g, ...calcGardenBill(g) };
+            const liveBill = calcGardenBill(g);
+            const d = (arch && arch.gardens && arch.gardens[g.id])
+                ? { ...g, ...arch.gardens[g.id] }
+                : { ...g, ...liveBill };
             const periode = mode === 'wasser'
                 ? (s.wasserPeriode || s.periode || '2024')
                 : mode === 'strom'
@@ -3016,9 +3055,11 @@ const pTotalSum = filteredGardens.reduce((s, g) => {
                 }
                 pdf.text(`Verbrauchskosten (${fmtNum(d.waterDiff, 2)} m³ × ${fmtNum(s.wasserPreisProM3, 2)} €)`, 18, y);
                 pdf.text(fmtEur(d.waterCost), 196, y, { align: 'right' }); y += 5;
+                const activeG = gardens.filter(x => !x.inaktiv);
+                const gNr = String(d.gartenNr || g.gartenNr || '').trim();
                 const wBaseTotal = Number(s.wasserGrundgebuehr || 0);
-                const wUsersCount = new Set(gardens.filter(x => !x.inaktiv && x.hatWasser).map(x => String(x.gartenNr || '').trim())).size || 1;
-                const wShares = g.waterShares || 1;
+                const wUsersCount = new Set(activeG.filter(x => x.hatWasser).map(x => String(x.gartenNr || '').trim())).size || 1;
+                const wShares = activeG.filter(x => x.hatWasser && String(x.gartenNr || '').trim() === gNr).length || 1;
                 const wLossTotal = (d.waterLossM3 || 0) * wShares * wUsersCount;
 
                 pdf.text(`Anteilige Grundgebühr (Gesamt: ${fmtEur(wBaseTotal)})`, 18, y);
@@ -3040,9 +3081,12 @@ const pTotalSum = filteredGardens.reduce((s, g) => {
                 }
                 pdf.text(`Verbrauchskosten (${fmtNum(d.powerDiff, 1)} kWh × ${fmtNum(s.stromPreisProKwh, 2)} €)`, 18, y);
                 pdf.text(fmtEur(d.powerCost), 196, y, { align: 'right' }); y += 5;
+                const activeG = gardens.filter(x => !x.inaktiv);
+                const gNr = String(d.gartenNr || g.gartenNr || '').trim();
                 const pBaseTotal = Number(s.stromGrundgebuehr || 0);
-                const pUsersCount = new Set(gardens.filter(x => !x.inaktiv && x.hatStrom).map(x => String(x.gartenNr || '').trim())).size || 1;
-                const pLossTotal = (d.powerLossKwh || 0) * pUsersCount;
+                const pUsersCount = new Set(activeG.filter(x => x.hatStrom).map(x => String(x.gartenNr || '').trim())).size || 1;
+                const pShares = activeG.filter(x => x.hatStrom && String(x.gartenNr || '').trim() === gNr).length || 1;
+                const pLossTotal = (d.powerLossKwh || 0) * pShares * pUsersCount;
 
                 pdf.text(`Anteilige Grundgebühr Strom (Gesamt: ${fmtEur(pBaseTotal)})`, 18, y);
                 pdf.text(fmtEur(d.powerBase), 196, y, { align: 'right' }); y += 5;
