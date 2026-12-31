@@ -400,8 +400,6 @@
                             <span id="billTotal" class="text-lg">0,00 €</span>
                         </div>
                     </div>
-                        </div>
-                    </div>
 
                     <!-- Gesamt-PDF Download für Nutzer -->
                     <div id="userPdfReleasedBox">
@@ -2267,9 +2265,10 @@ const pTotalSum = filteredGardens.reduce((s, g) => {
         window.saveMeterReadings = async function() {
             const g = gardens.find(x => x.id === selectedGardenId);
             if (!g) return;
-            if (settings.abrechnungFreigegeben) {
-                return showToast("Die Abrechnung ist bereits freigegeben – keine Eingabe mehr möglich.", true);
-            }
+            if (settings.wasserFreigegeben && settings.stromFreigegeben) {
+    alert("Beide Abrechnungen (Wasser und Strom) wurden bereits freigegeben. Änderungen sind nicht mehr möglich.");
+    return;
+}
             const powerInput = document.getElementById('inputPowerNew');
             const pNewVal = powerInput ? powerInput.value : '';
             try {
@@ -2325,7 +2324,7 @@ const pTotalSum = filteredGardens.reduce((s, g) => {
 
             try {
                 if (isArchive) {
-                    const arch = archives.find(a => a.id === selectedUserArchiveYear);
+                    const arch = archives.find(a => a.id === selectedUserArchiveYear || String(a.jahr || a.year || '') === String(selectedUserArchiveYear));
                     if (!arch) return showToast("Archiv-Jahr nicht gefunden.", true);
 
                     const updateArch = {};
@@ -2974,7 +2973,9 @@ const pTotalSum = filteredGardens.reduce((s, g) => {
             const label = mode === 'wasser' ? 'Wasser-Abrechnung' : mode === 'strom' ? 'Strom-Abrechnung' : 'Abrechnung';
 
             const isArchive = selectedUserArchiveYear !== 'current';
-            const arch = isArchive ? archives.find(a => a.id === selectedUserArchiveYear) : null;
+            const arch = isArchive
+    ? archives.find(a => a.id === selectedUserArchiveYear || String(a.jahr || a.year || '') === String(selectedUserArchiveYear))
+    : null;
             const s = (arch && arch.settings) ? arch.settings : settings;
             const d = (arch && arch.gardens && arch.gardens[g.id]) ? arch.gardens[g.id] : { ...g, ...calcGardenBill(g) };
             const periode = mode === 'wasser'
@@ -3017,7 +3018,8 @@ const pTotalSum = filteredGardens.reduce((s, g) => {
                 pdf.text(fmtEur(d.waterCost), 196, y, { align: 'right' }); y += 5;
                 const wBaseTotal = Number(s.wasserGrundgebuehr || 0);
                 const wUsersCount = new Set(gardens.filter(x => !x.inaktiv && x.hatWasser).map(x => String(x.gartenNr || '').trim())).size || 1;
-                const wLossTotal = (d.waterLossM3 || 0) * wUsersCount;
+                const wShares = g.waterShares || 1;
+                const wLossTotal = (d.waterLossM3 || 0) * wShares * wUsersCount;
 
                 pdf.text(`Anteilige Grundgebühr (Gesamt: ${fmtEur(wBaseTotal)})`, 18, y);
                 pdf.text(fmtEur(d.waterBase), 196, y, { align: 'right' }); y += 5;
