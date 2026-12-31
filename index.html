@@ -3293,23 +3293,7 @@ if (elMeters) {
             setText('previewPowerLossPerUser', fmtEur(pLossPerUser));
         };
 
-            // Strom
-            const pMain = Number(document.getElementById('setPowerMain')?.value || 0);
-            const pBase = Number(document.getElementById('setPowerBase')?.value || 0);
-            const pPrice = Number(document.getElementById('setPowerPrice')?.value || 0);
-            const pSubSum = activeGardens.reduce((sum, x) => {
-                if (!x.hatStrom || x.zaehlerNeuStrom === null || x.zaehlerNeuStrom === undefined) return sum;
-                return sum + Math.max(0, Number(x.zaehlerNeuStrom) - Number(x.zaehlerAltStrom || 0));
-            }, 0);
-            const pDiff = pMain - pSubSum;
-            const pLossPerUser = pUmlage && pDiff > 0 ? (pDiff / powerUsers) * pPrice : 0;
-
-            setText('previewPowerBasePerUser', fmtEur(pBase / powerUsers));
-            setText('previewPowerSubSum', `${fmtNum(pSubSum, 1)} kWh`);
-            setText('previewPowerDiff', `${fmtNum(pDiff, 1)} kWh`);
-            setText('previewPowerLossPerUser', fmtEur(pLossPerUser));
-        };
-        window.calcMainMeterDiff = function(type) {
+            window.calcMainMeterDiff = function(type) {
             const isW = type === 'wasser';
             const altVal = document.getElementById(isW ? 'setWaterMainAlt' : 'setPowerMainAlt')?.value;
             const neuVal = document.getElementById(isW ? 'setWaterMainNew' : 'setPowerMainNew')?.value;
