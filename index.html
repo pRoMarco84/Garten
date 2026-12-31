@@ -1541,7 +1541,9 @@
 
             // Datenquelle: entweder Live-Gärten oder Archiv-Schnappschuss
             const sourceList = isArchive && arch && arch.gardens
-                ? Object.entries(arch.gardens).map(([id, data]) => ({ ...data, id }))
+                ? Object.entries(arch.gardens)
+                    .map(([id, data]) => ({ ...data, id }))
+                    .sort((a, b) => (parseInt(a.gartenNr, 10) || 0) - (parseInt(b.gartenNr, 10) || 0))
                 : gardens;
 
             const searchQ = (document.getElementById('adminOverviewSearch')?.value || '').trim().toLowerCase();
@@ -1655,63 +1657,75 @@ const pTotalSum = filteredGardens.reduce((s, g) => {
 
                 let html = '';
 
-                // Zähler offen: Wasser
-                const missingWaterMeters = activeGardens.filter(g => g.hatWasser && (g.zaehlerNeuWasser === null || g.zaehlerNeuWasser === undefined));
-                if (isW && missingWaterMeters.length > 0 && !wReleased) {
-                    html += renderRemList(
-                        missingWaterMeters,
-                        `💧 Wasser-Zähler offen (${wPeriode})`,
-                        'bg-blue-50 border border-blue-200 text-blue-900',
-                        'bg-blue-600 hover:bg-blue-700',
-                        (g) => `Hallo${g ? ' ' + g.name : ''}, kleine Erinnerung: Bitte trage noch deinen Wasser-Zählerstand für ${wPeriode} im Garten-Portal ein: ${window.location.href}`
-                    );
+                // Zähler offen: nur im aktuellen Live-Jahr anzeigen
+                if (!isArchive) {
+                    const missingWaterMeters = activeGardens.filter(g => g.hatWasser && (g.zaehlerNeuWasser === null || g.zaehlerNeuWasser === undefined));
+                    if (isW && missingWaterMeters.length > 0 && !wReleased) {
+                        html += renderRemList(
+                            missingWaterMeters,
+                            `Wasser-Zähler offen (${wPeriode})`,
+                            'bg-blue-50 border border-blue-200 text-blue-900',
+                            'bg-blue-600 hover:bg-blue-700',
+                            (g) => `Hallo${g ? ' ' + g.name : ''}, kleine Erinnerung: Bitte trage noch deinen Wasser-Zählerstand für ${wPeriode} im Garten-Portal ein: ${window.location.href}`
+                        );
+                    }
+
+                    const missingPowerMeters = activeGardens.filter(g => g.hatStrom && (g.zaehlerNeuStrom === null || g.zaehlerNeuStrom === undefined));
+                    if (!isW && missingPowerMeters.length > 0 && !pReleased) {
+                        html += renderRemList(
+                            missingPowerMeters,
+                            `Strom-Zähler offen (${pPeriode})`,
+                            'bg-amber-50 border border-amber-200 text-amber-900',
+                            'bg-amber-600 hover:bg-amber-700',
+                            (g) => `Hallo${g ? ' ' + g.name : ''}, kleine Erinnerung: Bitte trage noch deinen Strom-Zählerstand für ${pPeriode} im Garten-Portal ein: ${window.location.href}`
+                        );
+                    }
                 }
 
-                // Zähler offen: Strom
-                const missingPowerMeters = activeGardens.filter(g => g.hatStrom && (g.zaehlerNeuStrom === null || g.zaehlerNeuStrom === undefined));
-                if (!isW && missingPowerMeters.length > 0 && !pReleased) {
-                    html += renderRemList(
-                        missingPowerMeters,
-                        `⚡ Strom-Zähler offen (${pPeriode})`,
-                        'bg-amber-50 border border-amber-200 text-amber-900',
-                        'bg-amber-600 hover:bg-amber-700',
-                        (g) => `Hallo${g ? ' ' + g.name : ''}, kleine Erinnerung: Bitte trage noch deinen Strom-Zählerstand für ${pPeriode} im Garten-Portal ein: ${window.location.href}`
-                    );
-                }
+                // Zahlung offen: im Live-Jahr nach Freigabe, im Archiv immer
+                const paySource = isArchive ? sourceList.filter(g => !g.inaktiv) : activeGardens;
+                const getWAmount = (g) => {
+                    const b = isArchive ? g : calcGardenBill(g);
+                    return fmtEur(b.waterGross ?? ((b.waterCost || 0) + (b.waterBase || 0) + (b.waterLossCost || 0)));
+                };
+                const getPAmount = (g) => {
+                    const b = isArchive ? g : calcGardenBill(g);
+                    return fmtEur(b.powerGross ?? ((b.powerCost || 0) + (b.powerBase || 0) + (b.powerLossCost || 0)));
+                };
 
                 // Zahlung offen: Wasser
-                const missingWaterPay = wReleased
-                    ? activeGardens.filter(g => g.hatWasser && (g.zahlungStatusWasser || g.zahlungStatus || 'offen') === 'offen')
+                const missingWaterPay = (isArchive || wReleased)
+                    ? paySource.filter(g => g.hatWasser && (g.zahlungStatusWasser || g.zahlungStatus || 'offen') !== 'bestaetigt')
                     : [];
                 if (isW && missingWaterPay.length > 0) {
                     html += renderRemList(
                         missingWaterPay,
-                        `💧 Zahlung Wasser offen (${wPeriode})`,
+                        `Zahlung Wasser offen (${activeYear})`,
                         'bg-red-50 border border-red-200 text-red-900',
                         'bg-red-600 hover:bg-red-700',
                         (g) => {
-                            const sum = g ? (() => { const b = calcGardenBill(g); return fmtEur(b.waterCost + b.waterBase + b.waterLossCost); })() : '';
-                            return `Hallo${g ? ' ' + g.name : ''}, kurze Erinnerung an die offene Wasser-Abrechnung ${wPeriode}${sum ? ' in Höhe von ' + sum : ''}. Hier geht's zum Portal: ${window.location.href}`;
+                            const sum = g ? getWAmount(g) : '';
+                            return `Hallo${g ? ' ' + g.name : ''}, kurze Erinnerung an die offene Wasser-Abrechnung ${activeYear}${sum ? ' in Höhe von ' + sum : ''}. Hier geht's zum Portal: ${window.location.href}`;
                         },
-                        (g) => { const b = calcGardenBill(g); return fmtEur(b.waterCost + b.waterBase + b.waterLossCost); }
+                        (g) => getWAmount(g)
                     );
                 }
 
                 // Zahlung offen: Strom
-                const missingPowerPay = pReleased
-                    ? activeGardens.filter(g => g.hatStrom && (g.zahlungStatusStrom || g.zahlungStatus || 'offen') === 'offen')
+                const missingPowerPay = (isArchive || pReleased)
+                    ? paySource.filter(g => g.hatStrom && (g.zahlungStatusStrom || g.zahlungStatus || 'offen') !== 'bestaetigt')
                     : [];
                 if (!isW && missingPowerPay.length > 0) {
                     html += renderRemList(
                         missingPowerPay,
-                        `⚡ Zahlung Strom offen (${pPeriode})`,
+                        `Zahlung Strom offen (${activeYear})`,
                         'bg-red-50 border border-red-200 text-red-900',
                         'bg-red-600 hover:bg-red-700',
                         (g) => {
-                            const sum = g ? (() => { const b = calcGardenBill(g); return fmtEur(b.powerCost + b.powerBase + b.powerLossCost); })() : '';
-                            return `Hallo${g ? ' ' + g.name : ''}, kurze Erinnerung an die offene Strom-Abrechnung ${pPeriode}${sum ? ' in Höhe von ' + sum : ''}. Hier geht's zum Portal: ${window.location.href}`;
+                            const sum = g ? getPAmount(g) : '';
+                            return `Hallo${g ? ' ' + g.name : ''}, kurze Erinnerung an die offene Strom-Abrechnung ${activeYear}${sum ? ' in Höhe von ' + sum : ''}. Hier geht's zum Portal: ${window.location.href}`;
                         },
-                        (g) => { const b = calcGardenBill(g); return fmtEur(b.powerCost + b.powerBase + b.powerLossCost); }
+                        (g) => getPAmount(g)
                     );
                 }
 
