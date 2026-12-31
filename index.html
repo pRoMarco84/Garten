@@ -1904,28 +1904,50 @@ const pTotalSum = filteredGardens.reduce((s, g) => {
             const g = gardens.find(x => x.id === selectedGardenId);
             if (!g) return;
             const isArchive = selectedUserArchiveYear !== 'current';
-            const arch = isArchive ? archives.find(a => a.id === selectedUserArchiveYear) : null;
-            const viewSettings = (arch && arch.settings) ? arch.settings : settings;
+            const targetYear = isArchive
+                ? selectedUserArchiveYear
+                : String(settings.wasserPeriode || settings.periode || '2026').trim();
+
+            // Passendes Wasser- und Strom-Archiv für die gewählte Jahreszahl suchen
+            const archWater = isArchive
+                ? archives.find(a => (a.typ === 'wasser' || !a.typ) && String(a.periode || '').includes(targetYear))
+                : null;
+            const archPower = isArchive
+                ? archives.find(a => (a.typ === 'strom' || !a.typ) && String(a.periode || '').includes(targetYear))
+                : null;
+
+            const arch = archWater || archPower;
             const b = calcGardenBill(g);
-            const viewData = (arch && arch.gardens && arch.gardens[g.id])
-                ? { ...g, ...arch.gardens[g.id] }
+
+            const wSettings = (archWater && archWater.settings) ? archWater.settings : settings;
+            const pSettings = (archPower && archPower.settings) ? archPower.settings : settings;
+            const viewSettings = arch?.settings || settings;
+
+            const wData = (archWater && archWater.gardens && archWater.gardens[g.id])
+                ? { ...g, ...archWater.gardens[g.id] }
                 : { ...g, ...b };
+            const pData = (archPower && archPower.gardens && archPower.gardens[g.id])
+                ? { ...g, ...archPower.gardens[g.id] }
+                : { ...g, ...b };
+            const viewData = isArchive ? { ...wData, ...pData } : { ...g, ...b };
 
             document.getElementById('userBannerNr').textContent = g.gartenNr;
             document.getElementById('userBannerName').textContent = g.name;
             document.getElementById('userSectionMeters')?.classList.toggle('hidden', !!g.inaktiv);
-            document.getElementById('userBillPeriod').textContent = isArchive
-                ? (arch?.periode || viewSettings.periode || '2024')
-                : (settings.periode || '2026');
+            document.getElementById('userBillPeriod').textContent = targetYear;
 
-            // Ein archiviertes Jahr zeigt nur das jeweils archivierte Medium (Wasser oder Strom)
+            // Nur anzeigen, was für dieses Jahr wirklich freigegeben (bzw. archiviert) ist
             const waterReleased = isArchive
-                ? (!arch?.typ || arch.typ === 'wasser')
-                : !!(viewSettings.wasserFreigegeben ?? viewSettings.abrechnungFreigegeben);
+                ? !!archWater
+                : !!(settings.wasserFreigegeben ?? settings.abrechnungFreigegeben);
             const powerReleased = isArchive
-                ? (!arch?.typ || arch.typ === 'strom')
-                : !!(viewSettings.stromFreigegeben ?? viewSettings.abrechnungFreigegeben);
-            const anyReleased = (viewData.hatWasser && waterReleased) || (viewData.hatStrom && powerReleased);
+                ? !!archPower
+                : !!(settings.stromFreigegeben ?? settings.abrechnungFreigegeben);
+
+            const hasWater = !!(viewData.hatWasser);
+            const hasPower = !!(viewData.hatStrom);
+            const anyReleased = (hasWater && waterReleased) || (hasPower && powerReleased);
+            const allReleased = (!hasWater || waterReleased) && (!hasPower || powerReleased);
 
             const wRate = Number(viewSettings.wasserMwstProzent ?? viewSettings.mwstProzent ?? 7);
             const pRate = Number(viewSettings.stromMwstProzent ?? viewSettings.mwstProzent ?? 19);
@@ -1948,18 +1970,31 @@ const pTotalSum = filteredGardens.reduce((s, g) => {
             if (billWaterTotalEl) billWaterTotalEl.textContent = fmtEur(wGross);
             const billPowerTotalEl = document.getElementById('billPowerTotal');
             if (billPowerTotalEl) billPowerTotalEl.textContent = fmtEur(pGross);
-            document.getElementById('billTotal').textContent = fmtEur(visibleGross);
-
             const billTotalEl = document.getElementById('billTotal');
-            if (billTotalEl && billTotalEl.parentElement) {
+            const billTotalBox = billTotalEl?.parentElement;
+            const billTotalLabel = billTotalBox?.querySelector('span:first-child');
+
+            if (billTotalEl && billTotalBox) {
                 let taxLine = document.getElementById('billTaxInfo');
                 if (!taxLine) {
                     taxLine = document.createElement('div');
                     taxLine.id = 'billTaxInfo';
                     taxLine.className = 'flex justify-between text-xs text-slate-500 pt-1';
-                    billTotalEl.parentElement.insertAdjacentElement('afterend', taxLine);
+                    billTotalBox.insertAdjacentElement('afterend', taxLine);
                 }
-                taxLine.innerHTML = `<span>Netto: ${fmtEur(visibleNet)} + MwSt. (W ${fmtNum(wRate, 1)}% / S ${fmtNum(pRate, 1)}%)</span><span>${fmtEur(visibleTax)}</span>`;
+
+                if (allReleased) {
+                    if (billTotalLabel) billTotalLabel.textContent = 'Gesamtbetrag (freigegeben)';
+                    billTotalEl.textContent = fmtEur(visibleGross);
+                    billTotalEl.className = 'text-lg';
+                    taxLine.innerHTML = `<span>Netto: ${fmtEur(visibleNet)} + MwSt. (W ${fmtNum(wRate, 1)}% / S ${fmtNum(pRate, 1)}%)</span><span>${fmtEur(visibleTax)}</span>`;
+                    taxLine.classList.remove('hidden');
+                } else {
+                    if (billTotalLabel) billTotalLabel.textContent = 'Gesamtbetrag';
+                    billTotalEl.textContent = 'noch in Arbeit';
+                    billTotalEl.className = 'text-sm italic text-slate-500 font-medium';
+                    taxLine.classList.add('hidden');
+                }
             }
         
         document.getElementById('inputContactName').value = g.name || '';
@@ -2752,29 +2787,32 @@ const pTotalSum = filteredGardens.reduce((s, g) => {
             if (!sel) return;
 
             const g = gardens.find(x => x.id === selectedGardenId);
-            const curYear = settings.periode || '2024';
+            const curYear = String(settings.wasserPeriode || settings.periode || '2026').trim();
 
-            const visibleArchives = archives.filter(a => {
-                if (!g) return false;
+            // Alle eindeutigen Jahreszahlen aus den Archiven sammeln (z. B. "2025" aus "2025 (Wasser)")
+            const yearSet = new Set();
+            archives.forEach(a => {
+                if (!g) return;
                 const archGarden = a.gardens && a.gardens[g.id];
-                if (a.typ === 'strom') {
-                    return !!(archGarden ? archGarden.hatStrom : g.hatStrom);
-                }
-                if (a.typ === 'wasser') {
-                    return !!(archGarden ? archGarden.hatWasser : g.hatWasser);
-                }
-                return true;
+                const relevant = a.typ === 'strom'
+                    ? !!(archGarden ? archGarden.hatStrom : g.hatStrom)
+                    : a.typ === 'wasser'
+                        ? !!(archGarden ? archGarden.hatWasser : g.hatWasser)
+                        : true;
+                if (!relevant) return;
+                const yr = String(a.periode || '').match(/\d{4}/)?.[0];
+                if (yr && yr !== curYear) yearSet.add(yr);
             });
 
-            if (selectedUserArchiveYear !== 'current' && !visibleArchives.some(a => a.id === selectedUserArchiveYear)) {
+            const years = Array.from(yearSet).sort((a, b) => b.localeCompare(a));
+
+            if (selectedUserArchiveYear !== 'current' && !years.includes(selectedUserArchiveYear)) {
                 selectedUserArchiveYear = 'current';
             }
 
-            const optionsHtml = [`<option value="current">${curYear}</option>`].concat(
-                visibleArchives.map(a => `<option value="${a.id}">${a.periode}</option>`)
-            );
-
-            sel.innerHTML = optionsHtml.join('');
+            sel.innerHTML = [`<option value="current">${curYear}</option>`]
+                .concat(years.map(yr => `<option value="${yr}">${yr}</option>`))
+                .join('');
             sel.value = selectedUserArchiveYear;
         }
 
