@@ -1213,6 +1213,8 @@
         let editTempPowerPhoto = '';
         let userTempWaterPhoto = '';
         let userTempPowerPhoto = '';
+        let userWaterReplaced = false;
+        let userPowerReplaced = false;
 
         // Zufällige 4-stellige PIN generieren
         function genRandomPin() {
@@ -1435,8 +1437,8 @@
         function calcGardenBill(g) {
             const activeGardens = gardens.filter(x => !x.inaktiv);
             if (g.inaktiv) {
-                return { waterDiff: 0, waterCost: 0, waterBase: 0, waterLossM3: 0, waterLossCost: 0, powerDiff: 0, powerCost: 0, powerBase: 0, powerLossKwh: 0, powerLossCost: 0, total: 0 };
-            }
+    return { waterDiff: 0, waterCost: 0, waterBase: 0, waterLossM3: 0, waterLossCost: 0, waterNet: 0, waterTax: 0, waterGross: 0, powerDiff: 0, powerCost: 0, powerBase: 0, powerLossKwh: 0, powerLossCost: 0, powerNet: 0, powerTax: 0, powerGross: 0, total: 0 };
+}
 
             const gNr = String(g.gartenNr || '').trim();
             // Eindeutige Gartennummern zählen, damit ein Pächterwechsel die Gesamtanzahl nicht erhöht
@@ -1596,13 +1598,13 @@
 const waterUsers = new Set(activeGardens.filter(g => g.hatWasser).map(g => String(g.gartenNr || '').trim())).size;
 const powerUsers = new Set(activeGardens.filter(g => g.hatStrom).map(g => String(g.gartenNr || '').trim())).size;
 
-const wConfirmed = activeGardens.filter(g => g.hatWasser && (g.zahlungStatusWasser || g.zahlungStatus) === 'bestaetigt').length;
-const wReported = activeGardens.filter(g => g.hatWasser && (g.zahlungStatusWasser || g.zahlungStatus) === 'gemeldet').length;
-const pConfirmed = activeGardens.filter(g => g.hatStrom && (g.zahlungStatusStrom || g.zahlungStatus) === 'bestaetigt').length;
-const pReported = activeGardens.filter(g => g.hatStrom && (g.zahlungStatusStrom || g.zahlungStatus) === 'gemeldet').length;
+const wConfirmed = new Set(activeGardens.filter(g => g.hatWasser && (g.zahlungStatusWasser || g.zahlungStatus) === 'bestaetigt').map(g => String(g.gartenNr || '').trim())).size;
+const wReported = new Set(activeGardens.filter(g => g.hatWasser && (g.zahlungStatusWasser || g.zahlungStatus) === 'gemeldet').map(g => String(g.gartenNr || '').trim())).size;
+const pConfirmed = new Set(activeGardens.filter(g => g.hatStrom && (g.zahlungStatusStrom || g.zahlungStatus) === 'bestaetigt').map(g => String(g.gartenNr || '').trim())).size;
+const pReported = new Set(activeGardens.filter(g => g.hatStrom && (g.zahlungStatusStrom || g.zahlungStatus) === 'gemeldet').map(g => String(g.gartenNr || '').trim())).size;
 
-const wMetersDone = activeGardens.filter(g => g.hatWasser && g.zaehlerNeuWasser !== null && g.zaehlerNeuWasser !== undefined).length;
-const pMetersDone = activeGardens.filter(g => g.hatStrom && g.zaehlerNeuStrom !== null && g.zaehlerNeuStrom !== undefined).length;
+const wMetersDone = new Set(activeGardens.filter(g => g.hatWasser && g.zaehlerNeuWasser !== null && g.zaehlerNeuWasser !== undefined).map(g => String(g.gartenNr || '').trim())).size;
+const pMetersDone = new Set(activeGardens.filter(g => g.hatStrom && g.zaehlerNeuStrom !== null && g.zaehlerNeuStrom !== undefined).map(g => String(g.gartenNr || '').trim())).size;
 
 const wTotalSum = filteredGardens.reduce((s, g) => {
     if (!g.hatWasser || g.inaktiv) return s;
@@ -2226,9 +2228,6 @@ document.getElementById('userBillPeriod').textContent = (wYr === pYr) ? wYr : `W
             else userTempPowerPhoto = '';
             updateUserPhotoPreview(type, '');
         };
-
-        let userWaterReplaced = false;
-        let userPowerReplaced = false;
 
         window.toggleUserMeterReplace = function(type) {
             const isW = type === 'wasser';
@@ -2894,7 +2893,7 @@ document.getElementById('userBillPeriod').textContent = (wYr === pYr) ? wYr : `W
                     snapshotGardens[g.id] = {
                         gartenNr: g.gartenNr, name: g.name,
                         telefon: g.telefon || '', anschrift: g.anschrift || '', pin: g.pin || '',
-                        hatWasser: !!g.hatWasser, hatStrom: !!g.hatStrom,
+                        hatWasser: !!g.hatWasser, hatStrom: !!g.hatStrom, inaktiv: !!g.inaktiv,
                         zaehlerAltWasser: g.zaehlerAltWasser ?? 0, zaehlerNeuWasser: g.zaehlerNeuWasser ?? null,
                         zaehlerAltStrom: g.zaehlerAltStrom ?? 0, zaehlerNeuStrom: g.zaehlerNeuStrom ?? null,
                         ...b,
@@ -3030,9 +3029,16 @@ document.getElementById('userBillPeriod').textContent = (wYr === pYr) ? wYr : `W
             const arch = mode === 'strom' ? (archPower || archWater) : (archWater || archPower);
             const s = (arch && arch.settings) ? arch.settings : settings;
             const liveBill = calcGardenBill(g);
-            const d = (arch && arch.gardens && arch.gardens[g.id])
-                ? { ...g, ...arch.gardens[g.id] }
-                : { ...g, ...liveBill };
+            const dW = (archWater && archWater.gardens && archWater.gardens[g.id]) ? archWater.gardens[g.id] : null;
+            const dP = (archPower && archPower.gardens && archPower.gardens[g.id]) ? archPower.gardens[g.id] : null;
+            const sW = (archWater && archWater.settings) ? archWater.settings : s;
+            const sP = (archPower && archPower.settings) ? archPower.settings : s;
+            const d = {
+    ...g,
+    ...liveBill,
+    ...(dW ? dW : {}),
+    ...(dP ? dP : {})
+};
             const sourceGardens = (arch && arch.gardens) ? Object.values(arch.gardens) : gardens;
             const periode = mode === 'wasser'
                 ? (s.wasserPeriode || s.periode || '2024')
