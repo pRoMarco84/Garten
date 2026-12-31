@@ -802,14 +802,14 @@
                                 <i data-lucide="archive" class="w-4 h-4"></i>
                                 Strom-Jahr abschließen &amp; neues starten
                             </button>
-                            <button id="btnShareWater" type="button" onclick="window.open('https://wa.me/?text=' + encodeURIComponent('💧 Die Wasser-Abrechnung ' + (settings.periode || '2026') + ' ist jetzt im Portal freigegeben!\nHier kannst du sie herunterladen und deine Zahlung melden: ' + window.location.href), '_blank')" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-5 py-2.5 rounded-xl shadow-sm transition flex items-center gap-2 text-sm">
-                                <i data-lucide="share-2" class="w-4 h-4"></i>
-                                Wasser per WhatsApp teilen
-                            </button>
-                            <button id="btnSharePower" type="button" onclick="window.open('https://wa.me/?text=' + encodeURIComponent('⚡ Die Strom-Abrechnung ' + (settings.periode || '2026') + ' ist jetzt im Portal freigegeben!\nHier kannst du sie herunterladen und deine Zahlung melden: ' + window.location.href), '_blank')" class="bg-amber-600 hover:bg-amber-700 text-white font-semibold px-5 py-2.5 rounded-xl shadow-sm transition flex items-center gap-2 text-sm">
-                                <i data-lucide="share-2" class="w-4 h-4"></i>
-                                Strom per WhatsApp teilen
-                            </button>
+                            <button id="btnShareWater" type="button" onclick="window.open('https://wa.me/?text=' + encodeURIComponent('💧 Die Wasser-Abrechnung ' + (settings.wasserPeriode || settings.periode || '2026') + ' ist jetzt im Portal freigegeben!\nHier kannst du sie herunterladen und deine Zahlung melden: ' + window.location.href), '_blank')" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-5 py-2.5 rounded-xl shadow-sm transition flex items-center gap-2 text-sm">
+    <i data-lucide="share-2" class="w-4 h-4"></i>
+    Wasser per WhatsApp teilen
+</button>
+<button id="btnSharePower" type="button" onclick="window.open('https://wa.me/?text=' + encodeURIComponent('⚡ Die Strom-Abrechnung ' + (settings.stromPeriode || settings.periode || '2026') + ' ist jetzt im Portal freigegeben!\nHier kannst du sie herunterladen und deine Zahlung melden: ' + window.location.href), '_blank')" class="bg-amber-600 hover:bg-amber-700 text-white font-semibold px-5 py-2.5 rounded-xl shadow-sm transition flex items-center gap-2 text-sm">
+    <i data-lucide="share-2" class="w-4 h-4"></i>
+    Strom per WhatsApp teilen
+</button>
                             <button onclick="saveBillingSettings()" class="bg-sage-600 hover:bg-sage-700 text-white font-semibold px-6 py-2.5 rounded-xl shadow-sm transition flex items-center gap-2">
                                 <i data-lucide="save" class="w-4 h-4"></i>
                                 Einstellungen speichern
@@ -1302,7 +1302,8 @@
                 if (!initialized) {
                     initialized = true;
                     const rememberedId = localStorage.getItem('garten_remember_id');
-                    const remG = rememberedId ? gardens.find(x => x.id === rememberedId) : null;
+                    const rememberedPin = localStorage.getItem('garten_remember_pin');
+                    const remG = rememberedId ? gardens.find(x => x.id === rememberedId && String(x.pin || '') === String(rememberedPin || '')) : null;
                     if (remG && !currentSessionRole) {
                         currentSessionRole = 'garden';
                         selectedGardenId = remG.id;
@@ -1384,8 +1385,10 @@
             document.getElementById('loginView').classList.add('hidden');
             if (document.getElementById('loginRememberMe')?.checked) {
                 localStorage.setItem('garten_remember_id', g.id);
+                localStorage.setItem('garten_remember_pin', pin);
             } else {
                 localStorage.removeItem('garten_remember_id');
+                localStorage.removeItem('garten_remember_pin');
             }
             document.getElementById('adminView').classList.add('hidden');
             document.getElementById('userView').classList.remove('hidden');
@@ -1417,6 +1420,7 @@
 
         window.logout = function() {
             localStorage.removeItem('garten_remember_id');
+            localStorage.removeItem('garten_remember_pin');
             currentSessionRole = null;
             selectedGardenId = '';
             document.getElementById('loginGardenPin').value = '';
@@ -1588,19 +1592,19 @@
                 document.getElementById('overviewBannerCount').textContent = `${filteredGardens.length} Gärten mit ${isW ? 'Wasser' : 'Strom'}`;
             }
 
-            const activeGardens = gardens.filter(x => !x.inaktiv);
-            const waterUsers = activeGardens.filter(g => g.hatWasser).length;
-            const powerUsers = activeGardens.filter(g => g.hatStrom).length;
+            const activeGardens = sourceList.filter(x => !x.inaktiv);
+const waterUsers = activeGardens.filter(g => g.hatWasser).length;
+const powerUsers = activeGardens.filter(g => g.hatStrom).length;
 
-            const wConfirmed = activeGardens.filter(g => g.hatWasser && (g.zahlungStatusWasser || g.zahlungStatus) === 'bestaetigt').length;
-            const wReported = activeGardens.filter(g => g.hatWasser && (g.zahlungStatusWasser || g.zahlungStatus) === 'gemeldet').length;
-            const pConfirmed = activeGardens.filter(g => g.hatStrom && (g.zahlungStatusStrom || g.zahlungStatus) === 'bestaetigt').length;
-            const pReported = activeGardens.filter(g => g.hatStrom && (g.zahlungStatusStrom || g.zahlungStatus) === 'gemeldet').length;
+const wConfirmed = activeGardens.filter(g => g.hatWasser && (g.zahlungStatusWasser || g.zahlungStatus) === 'bestaetigt').length;
+const wReported = activeGardens.filter(g => g.hatWasser && (g.zahlungStatusWasser || g.zahlungStatus) === 'gemeldet').length;
+const pConfirmed = activeGardens.filter(g => g.hatStrom && (g.zahlungStatusStrom || g.zahlungStatus) === 'bestaetigt').length;
+const pReported = activeGardens.filter(g => g.hatStrom && (g.zahlungStatusStrom || g.zahlungStatus) === 'gemeldet').length;
 
-            const wMetersDone = activeGardens.filter(g => g.hatWasser && g.zaehlerNeuWasser !== null && g.zaehlerNeuWasser !== undefined).length;
-            const pMetersDone = activeGardens.filter(g => g.hatStrom && g.zaehlerNeuStrom !== null && g.zaehlerNeuStrom !== undefined).length;
+const wMetersDone = activeGardens.filter(g => g.hatWasser && g.zaehlerNeuWasser !== null && g.zaehlerNeuWasser !== undefined).length;
+const pMetersDone = activeGardens.filter(g => g.hatStrom && g.zaehlerNeuStrom !== null && g.zaehlerNeuStrom !== undefined).length;
 
-            const wTotalSum = filteredGardens.reduce((s, g) => {
+const wTotalSum = filteredGardens.reduce((s, g) => {
     if (!g.hatWasser || g.inaktiv) return s;
     const b = isArchive ? g : calcGardenBill(g);
     return s + (b.waterGross ?? (b.waterCost + b.waterBase + b.waterLossCost));
@@ -1611,26 +1615,26 @@ const pTotalSum = filteredGardens.reduce((s, g) => {
     return s + (b.powerGross ?? (b.powerCost + b.powerBase + b.powerLossCost));
 }, 0);
 
-            const wPeriode = settings.wasserPeriode || settings.periode || '2024';
-            const pPeriode = settings.stromPeriode || settings.periode || '2025';
-            const wReleased = !!(settings.wasserFreigegeben ?? settings.abrechnungFreigegeben);
-            const pReleased = !!(settings.stromFreigegeben ?? settings.abrechnungFreigegeben);
+const wPeriode = isArchive ? activeYear : (settings.wasserPeriode || settings.periode || '2024');
+const pPeriode = isArchive ? activeYear : (settings.stromPeriode || settings.periode || '2025');
+const wReleased = !!(settings.wasserFreigegeben ?? settings.abrechnungFreigegeben);
+const pReleased = !!(settings.stromFreigegeben ?? settings.abrechnungFreigegeben);
 
-            const elPaidC = document.getElementById('kpiPaidConfirmed');
-            if (elPaidC) elPaidC.textContent = isW ? `${wConfirmed} / ${waterUsers}` : `${pConfirmed} / ${powerUsers}`;
-            const elPaidR = document.getElementById('kpiPaidReported');
-            if (elPaidR) elPaidR.textContent = isW ? wReported : pReported;
+const elPaidC = document.getElementById('kpiPaidConfirmed');
+if (elPaidC) elPaidC.textContent = isW ? `${wConfirmed} / ${waterUsers}` : `${pConfirmed} / ${powerUsers}`;
+const elPaidR = document.getElementById('kpiPaidReported');
+if (elPaidR) elPaidR.textContent = isW ? wReported : pReported;
 
-            const elSum = document.getElementById('kpiTotalSum');
-            if (elSum) elSum.textContent = fmtEur(isW ? wTotalSum : pTotalSum);
-            const elPer = document.getElementById('kpiPeriod');
-            if (elPer) elPer.textContent = isW ? wPeriode : pPeriode;
+const elSum = document.getElementById('kpiTotalSum');
+if (elSum) elSum.textContent = fmtEur(isW ? wTotalSum : pTotalSum);
+const elPer = document.getElementById('kpiPeriod');
+if (elPer) elPer.textContent = isW ? wPeriode : pPeriode;
 
-            const elMeters = document.getElementById('kpiMetersDone');
-            if (elMeters) {
-                elMeters.textContent = isW ? `${wMetersDone} / ${waterUsers}` : `${pMetersDone} / ${powerUsers}`;
-                elMeters.className = isW ? 'text-2xl font-bold text-blue-600 mt-1' : 'text-2xl font-bold text-amber-600 mt-1';
-            }
+const elMeters = document.getElementById('kpiMetersDone');
+if (elMeters) {
+    elMeters.textContent = isW ? `${wMetersDone} / ${waterUsers}` : `${pMetersDone} / ${powerUsers}`;
+    elMeters.className = isW ? 'text-2xl font-bold text-blue-600 mt-1' : 'text-2xl font-bold text-amber-600 mt-1';
+}
 
             const remBox = document.getElementById('adminReminderBoxes');
             if (remBox) {
@@ -1891,11 +1895,12 @@ const pTotalSum = filteredGardens.reduce((s, g) => {
             if (r1) r1.checked = !!(settings.wasserFreigegeben ?? settings.abrechnungFreigegeben);
             const r2 = document.getElementById('setPowerReleased');
             if (r2) r2.checked = !!(settings.stromFreigegeben ?? settings.abrechnungFreigegeben);
+            const activeG = gardens.filter(x => !x.inaktiv);
             const wEl = document.getElementById('calcWaterUsers');
-            if (wEl) wEl.textContent = gardens.filter(g => g.hatWasser).length;
+            if (wEl) wEl.textContent = new Set(activeG.filter(g => g.hatWasser).map(g => String(g.gartenNr || '').trim())).size;
             if (typeof updateBillingCalcPreview === 'function') updateBillingCalcPreview();
             const pEl = document.getElementById('calcPowerUsers');
-            if (pEl) pEl.textContent = gardens.filter(g => g.hatStrom).length;
+            if (pEl) pEl.textContent = new Set(activeG.filter(g => g.hatStrom).map(g => String(g.gartenNr || '').trim())).size;
         }
 
         function renderUserView() {
@@ -2283,15 +2288,17 @@ const pTotalSum = filteredGardens.reduce((s, g) => {
         window.saveMeterReadings = async function() {
             const g = gardens.find(x => x.id === selectedGardenId);
             if (!g) return;
-            if (settings.wasserFreigegeben && settings.stromFreigegeben) {
-    alert("Beide Abrechnungen (Wasser und Strom) wurden bereits freigegeben. Änderungen sind nicht mehr möglich.");
-    return;
-}
+            const wLocked = !!(settings.wasserFreigegeben ?? settings.abrechnungFreigegeben);
+            const pLocked = !!(settings.stromFreigegeben ?? settings.abrechnungFreigegeben);
+            if ((!g.hatWasser || wLocked) && (!g.hatStrom || pLocked)) {
+                alert("Die Abrechnung wurde bereits freigegeben. Änderungen sind nicht mehr möglich.");
+                return;
+            }
             const powerInput = document.getElementById('inputPowerNew');
             const pNewVal = powerInput ? powerInput.value : '';
             try {
                 const updateData = {};
-                if (g.hatWasser && (g.zaehlerNeuWasser === null || g.zaehlerNeuWasser === undefined)) {
+                if (g.hatWasser && !wLocked && (g.zaehlerNeuWasser === null || g.zaehlerNeuWasser === undefined)) {
                     const waterInput = document.getElementById('inputWaterNew');
                     const wNewVal = waterInput ? waterInput.value : '';
                     updateData.zaehlerNeuWasser = wNewVal !== '' ? Number(wNewVal) : null;
@@ -2300,7 +2307,7 @@ const pTotalSum = filteredGardens.reduce((s, g) => {
                     updateData.wasserAltEnde = userWaterReplaced && document.getElementById('inputWaterOldEnd')?.value !== '' ? Number(document.getElementById('inputWaterOldEnd').value) : null;
                     updateData.wasserNeuStart = userWaterReplaced ? Number(document.getElementById('inputWaterNewStart')?.value || 0) : null;
                 }
-                if (g.hatStrom && (g.zaehlerNeuStrom === null || g.zaehlerNeuStrom === undefined)) {
+                if (g.hatStrom && !pLocked && (g.zaehlerNeuStrom === null || g.zaehlerNeuStrom === undefined)) {
                     updateData.zaehlerNeuStrom = pNewVal !== '' ? Number(pNewVal) : null;
                     updateData.fotoStromUrl = userTempPowerPhoto;
                     updateData.stromWechsel = userPowerReplaced;
@@ -3004,19 +3011,27 @@ const pTotalSum = filteredGardens.reduce((s, g) => {
             const includePower = mode === 'strom' || mode === 'gesamt';
             const label = mode === 'wasser' ? 'Wasser-Abrechnung' : mode === 'strom' ? 'Strom-Abrechnung' : 'Abrechnung';
 
-            const isArchive = selectedUserArchiveYear !== 'current';
-            const archWater = isArchive
-                ? archives.find(a => (a.typ === 'wasser' || !a.typ) && String(a.periode || '').includes(selectedUserArchiveYear))
-                : null;
-            const archPower = isArchive
-                ? archives.find(a => (a.typ === 'strom' || !a.typ) && String(a.periode || '').includes(selectedUserArchiveYear))
-                : null;
+            const useAdminArchive = currentSessionRole === 'admin' && selectedAdminArchiveYear !== 'current';
+            const useUserArchive = currentSessionRole !== 'admin' && selectedUserArchiveYear !== 'current';
+            const isArchive = useAdminArchive || useUserArchive;
+
+            const archWater = useAdminArchive
+                ? archives.find(a => a.id === selectedAdminArchiveYear && (a.typ === 'wasser' || !a.typ))
+                : useUserArchive
+                    ? archives.find(a => (a.typ === 'wasser' || !a.typ) && String(a.periode || '').includes(selectedUserArchiveYear))
+                    : null;
+            const archPower = useAdminArchive
+                ? archives.find(a => a.id === selectedAdminArchiveYear && (a.typ === 'strom' || !a.typ))
+                : useUserArchive
+                    ? archives.find(a => (a.typ === 'strom' || !a.typ) && String(a.periode || '').includes(selectedUserArchiveYear))
+                    : null;
             const arch = mode === 'strom' ? (archPower || archWater) : (archWater || archPower);
             const s = (arch && arch.settings) ? arch.settings : settings;
             const liveBill = calcGardenBill(g);
             const d = (arch && arch.gardens && arch.gardens[g.id])
                 ? { ...g, ...arch.gardens[g.id] }
                 : { ...g, ...liveBill };
+            const sourceGardens = (arch && arch.gardens) ? Object.values(arch.gardens) : gardens;
             const periode = mode === 'wasser'
                 ? (s.wasserPeriode || s.periode || '2024')
                 : mode === 'strom'
@@ -3055,7 +3070,7 @@ const pTotalSum = filteredGardens.reduce((s, g) => {
                 }
                 pdf.text(`Verbrauchskosten (${fmtNum(d.waterDiff, 2)} m³ × ${fmtNum(s.wasserPreisProM3, 2)} €)`, 18, y);
                 pdf.text(fmtEur(d.waterCost), 196, y, { align: 'right' }); y += 5;
-                const activeG = gardens.filter(x => !x.inaktiv);
+                const activeG = sourceGardens.filter(x => !x.inaktiv);
                 const gNr = String(d.gartenNr || g.gartenNr || '').trim();
                 const wBaseTotal = Number(s.wasserGrundgebuehr || 0);
                 const wUsersCount = new Set(activeG.filter(x => x.hatWasser).map(x => String(x.gartenNr || '').trim())).size || 1;
@@ -3081,7 +3096,7 @@ const pTotalSum = filteredGardens.reduce((s, g) => {
                 }
                 pdf.text(`Verbrauchskosten (${fmtNum(d.powerDiff, 1)} kWh × ${fmtNum(s.stromPreisProKwh, 2)} €)`, 18, y);
                 pdf.text(fmtEur(d.powerCost), 196, y, { align: 'right' }); y += 5;
-                const activeG = gardens.filter(x => !x.inaktiv);
+                const activeG = sourceGardens.filter(x => !x.inaktiv);
                 const gNr = String(d.gartenNr || g.gartenNr || '').trim();
                 const pBaseTotal = Number(s.stromGrundgebuehr || 0);
                 const pUsersCount = new Set(activeG.filter(x => x.hatStrom).map(x => String(x.gartenNr || '').trim())).size || 1;
@@ -3242,6 +3257,10 @@ const pTotalSum = filteredGardens.reduce((s, g) => {
             const wPrice = Number(document.getElementById('setWaterPrice')?.value || 0);
             const wSubSum = activeGardens.reduce((sum, x) => {
                 if (!x.hatWasser || x.zaehlerNeuWasser === null || x.zaehlerNeuWasser === undefined) return sum;
+                if (x.wasserWechsel) {
+                    return sum + Math.max(0, Number(x.wasserAltEnde || 0) - Number(x.zaehlerAltWasser || 0))
+                               + Math.max(0, Number(x.zaehlerNeuWasser) - Number(x.wasserNeuStart || 0));
+                }
                 return sum + Math.max(0, Number(x.zaehlerNeuWasser) - Number(x.zaehlerAltWasser || 0));
             }, 0);
             const wDiff = wMain - wSubSum;
@@ -3252,6 +3271,27 @@ const pTotalSum = filteredGardens.reduce((s, g) => {
             setText('previewWaterSubSum', `${fmtNum(wSubSum, 2)} m³`);
             setText('previewWaterDiff', `${fmtNum(wDiff, 2)} m³`);
             setText('previewWaterLossPerUser', fmtEur(wLossPerUser));
+
+            // Strom
+            const pMain = Number(document.getElementById('setPowerMain')?.value || 0);
+            const pBase = Number(document.getElementById('setPowerBase')?.value || 0);
+            const pPrice = Number(document.getElementById('setPowerPrice')?.value || 0);
+            const pSubSum = activeGardens.reduce((sum, x) => {
+                if (!x.hatStrom || x.zaehlerNeuStrom === null || x.zaehlerNeuStrom === undefined) return sum;
+                if (x.stromWechsel) {
+                    return sum + Math.max(0, Number(x.stromAltEnde || 0) - Number(x.zaehlerAltStrom || 0))
+                               + Math.max(0, Number(x.zaehlerNeuStrom) - Number(x.stromNeuStart || 0));
+                }
+                return sum + Math.max(0, Number(x.zaehlerNeuStrom) - Number(x.zaehlerAltStrom || 0));
+            }, 0);
+            const pDiff = pMain - pSubSum;
+            const pLossPerUser = pUmlage && pDiff > 0 ? (pDiff / powerUsers) * pPrice : 0;
+
+            setText('previewPowerBasePerUser', fmtEur(pBase / powerUsers));
+            setText('previewPowerSubSum', `${fmtNum(pSubSum, 1)} kWh`);
+            setText('previewPowerDiff', `${fmtNum(pDiff, 1)} kWh`);
+            setText('previewPowerLossPerUser', fmtEur(pLossPerUser));
+        };
 
             // Strom
             const pMain = Number(document.getElementById('setPowerMain')?.value || 0);
