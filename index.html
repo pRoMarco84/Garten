@@ -1331,6 +1331,11 @@
                     .map(d => ({ id: d.id, ...d.data() }))
                     .sort((a, b) => (b.periode || '').localeCompare(a.periode || ''));
                 renderUserYearSelect();
+                if (currentSessionRole === 'admin') {
+                    renderAdminOverview();
+                } else if (currentSessionRole === 'garden') {
+                    renderUserView();
+                }
             }, (err) => console.error("Archives Listener Fehler:", err));
             onSnapshot(tasksCol(), (snap) => {
                 tasks = snap.docs
@@ -1908,6 +1913,7 @@ const pTotalSum = filteredGardens.reduce((s, g) => {
 
             document.getElementById('userBannerNr').textContent = g.gartenNr;
             document.getElementById('userBannerName').textContent = g.name;
+            document.getElementById('userSectionMeters')?.classList.toggle('hidden', !!g.inaktiv);
             document.getElementById('userBillPeriod').textContent = isArchive
                 ? (arch?.periode || viewSettings.periode || '2024')
                 : (settings.periode || '2026');
