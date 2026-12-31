@@ -1192,7 +1192,7 @@
             stromGesamtKosten: 820,
             stromGrundgebuehr: 150,
             stromPreisProKwh: 0.36,
-            wasserMwstProzent: 19,
+            wasserMwstProzent: 7,
    stromMwstProzent: 19
         };
         // Aktuelle Sitzung: null | 'admin' | 'garden'
@@ -1491,7 +1491,7 @@
             const waterLossCost = waterLossM3 * Number(settings.wasserPreisProM3 || 0);
             const powerLossCost = powerLossKwh * Number(settings.stromPreisProKwh || 0);
 
-            const wRate = Number(settings.wasserMwstProzent ?? settings.mwstProzent ?? 19);
+            const wRate = Number(settings.wasserMwstProzent ?? settings.mwstProzent ?? 7);
             const pRate = Number(settings.stromMwstProzent ?? settings.mwstProzent ?? 19);
             const waterNet = waterCost + waterBase + waterLossCost;
             const waterTax = waterNet * (wRate / 100);
@@ -1586,16 +1586,16 @@
             const wMetersDone = activeGardens.filter(g => g.hatWasser && g.zaehlerNeuWasser !== null && g.zaehlerNeuWasser !== undefined).length;
             const pMetersDone = activeGardens.filter(g => g.hatStrom && g.zaehlerNeuStrom !== null && g.zaehlerNeuStrom !== undefined).length;
 
-            const wTotalSum = activeGardens.reduce((s, g) => {
-                if (!g.hatWasser) return s;
-                const b = calcGardenBill(g);
-                return s + b.waterCost + b.waterBase + b.waterLossCost;
-            }, 0);
-            const pTotalSum = activeGardens.reduce((s, g) => {
-                if (!g.hatStrom) return s;
-                const b = calcGardenBill(g);
-                return s + b.powerCost + b.powerBase + b.powerLossCost;
-            }, 0);
+            const wTotalSum = filteredGardens.reduce((s, g) => {
+    if (!g.hatWasser || g.inaktiv) return s;
+    const b = isArchive ? g : calcGardenBill(g);
+    return s + (b.waterGross ?? (b.waterCost + b.waterBase + b.waterLossCost));
+}, 0);
+const pTotalSum = filteredGardens.reduce((s, g) => {
+    if (!g.hatStrom || g.inaktiv) return s;
+    const b = isArchive ? g : calcGardenBill(g);
+    return s + (b.powerGross ?? (b.powerCost + b.powerBase + b.powerLossCost));
+}, 0);
 
             const wPeriode = settings.wasserPeriode || settings.periode || '2024';
             const pPeriode = settings.stromPeriode || settings.periode || '2025';
@@ -1726,7 +1726,7 @@
                     : '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-red-100 text-red-800 whitespace-nowrap">🔴 Offen</span>';
 
             tbody.innerHTML = filteredGardens.map(g => {
-                const b = calcGardenBill(g);
+    const b = isArchive ? g : calcGardenBill(g);
                 const rowClass = g.inaktiv ? 'bg-slate-50 opacity-60' : 'hover:bg-sage-50/70';
                 const inactiveBadge = g.inaktiv ? '<span class="ml-1.5 px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 text-[10px] font-semibold">Inaktiv</span>' : '';
                 const wSum = b.waterGross ?? (b.waterCost + b.waterBase + b.waterLossCost);
@@ -1838,7 +1838,7 @@
             const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
             setVal('setWaterPeriode', settings.wasserPeriode || settings.periode || '2026');
             setVal('setPowerPeriode', settings.stromPeriode || settings.periode || '2026');
-            setVal('setWaterTaxRate', settings.wasserMwstProzent ?? settings.mwstProzent ?? 19);
+            setVal('setWaterTaxRate', settings.wasserMwstProzent ?? settings.mwstProzent ?? 7);
    setVal('setPowerTaxRate', settings.stromMwstProzent ?? settings.mwstProzent ?? 19);
             setVal('setWaterMainAlt', settings.wasserHauptAlt ?? '');
             setVal('setWaterMainNew', settings.wasserHauptNeu ?? '');
@@ -1898,7 +1898,7 @@
                 : !!(viewSettings.stromFreigegeben ?? viewSettings.abrechnungFreigegeben);
             const anyReleased = (viewData.hatWasser && waterReleased) || (viewData.hatStrom && powerReleased);
 
-            const wRate = Number(viewSettings.wasserMwstProzent ?? viewSettings.mwstProzent ?? 19);
+            const wRate = Number(viewSettings.wasserMwstProzent ?? viewSettings.mwstProzent ?? 7);
             const pRate = Number(viewSettings.stromMwstProzent ?? viewSettings.mwstProzent ?? 19);
             const wNet = viewData.waterNet ?? ((viewData.waterCost || 0) + (viewData.waterBase || 0) + (viewData.waterLossCost || 0));
             const wTax = viewData.waterTax ?? (wNet * (wRate / 100));
@@ -2861,7 +2861,7 @@
                     wasserPeriode: String(getVal('setWaterPeriode')).trim() || '2024',
                     stromPeriode: String(getVal('setPowerPeriode')).trim() || '2025',
                     periode: String(getVal('setWaterPeriode')).trim() || '2024',
-                    wasserMwstProzent: getVal('setWaterTaxRate') !== '' ? getNum('setWaterTaxRate') : 19,
+                    wasserMwstProzent: getVal('setWaterTaxRate') !== '' ? getNum('setWaterTaxRate') : 7,
    stromMwstProzent: getVal('setPowerTaxRate') !== '' ? getNum('setPowerTaxRate') : 19,
                     wasserVerlustAktiv: !!document.getElementById('setWaterLossActive')?.checked,
                     stromVerlustAktiv: !!document.getElementById('setPowerLossActive')?.checked,
@@ -2984,7 +2984,7 @@
             }
 
             pdf.line(14, y, 196, y); y += 8;
-            const wRate = Number(s.wasserMwstProzent ?? s.mwstProzent ?? 19);
+            const wRate = Number(s.wasserMwstProzent ?? s.mwstProzent ?? 7);
             const pRate = Number(s.stromMwstProzent ?? s.mwstProzent ?? 19);
             const wNetPdf = (includeWater && d.hatWasser) ? (d.waterNet ?? ((d.waterCost || 0) + (d.waterBase || 0) + (d.waterLossCost || 0))) : 0;
             const pNetPdf = (includePower && d.hatStrom) ? (d.powerNet ?? ((d.powerCost || 0) + (d.powerBase || 0) + (d.powerLossCost || 0))) : 0;
