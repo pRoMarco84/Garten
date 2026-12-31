@@ -1542,7 +1542,16 @@
             // Datenquelle: entweder Live-Gärten oder Archiv-Schnappschuss
             const sourceList = isArchive && arch && arch.gardens
                 ? Object.entries(arch.gardens)
-                    .map(([id, data]) => ({ ...data, id }))
+                    .map(([id, data]) => {
+                        const live = gardens.find(x => x.id === id) || {};
+                        return {
+                            ...data,
+                            id,
+                            telefon: data.telefon || live.telefon || '',
+                            anschrift: data.anschrift || live.anschrift || '',
+                            pin: data.pin || live.pin || ''
+                        };
+                    })
                     .sort((a, b) => (parseInt(a.gartenNr, 10) || 0) - (parseInt(b.gartenNr, 10) || 0))
                 : gardens;
 
@@ -2800,6 +2809,7 @@ const pTotalSum = filteredGardens.reduce((s, g) => {
                     const b = calcGardenBill(g);
                     snapshotGardens[g.id] = {
                         gartenNr: g.gartenNr, name: g.name,
+                        telefon: g.telefon || '', anschrift: g.anschrift || '', pin: g.pin || '',
                         hatWasser: !!g.hatWasser, hatStrom: !!g.hatStrom,
                         zaehlerAltWasser: g.zaehlerAltWasser ?? 0, zaehlerNeuWasser: g.zaehlerNeuWasser ?? null,
                         zaehlerAltStrom: g.zaehlerAltStrom ?? 0, zaehlerNeuStrom: g.zaehlerNeuStrom ?? null,
