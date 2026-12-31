@@ -1949,23 +1949,23 @@ const pTotalSum = filteredGardens.reduce((s, g) => {
             const anyReleased = (hasWater && waterReleased) || (hasPower && powerReleased);
             const allReleased = (!hasWater || waterReleased) && (!hasPower || powerReleased);
 
-            const wRate = Number(viewSettings.wasserMwstProzent ?? viewSettings.mwstProzent ?? 7);
-            const pRate = Number(viewSettings.stromMwstProzent ?? viewSettings.mwstProzent ?? 19);
-            const wNet = viewData.waterNet ?? ((viewData.waterCost || 0) + (viewData.waterBase || 0) + (viewData.waterLossCost || 0));
-            const wTax = viewData.waterTax ?? (wNet * (wRate / 100));
-            const wGross = viewData.waterGross ?? (wNet + wTax);
-            const pNet = viewData.powerNet ?? ((viewData.powerCost || 0) + (viewData.powerBase || 0) + (viewData.powerLossCost || 0));
-            const pTax = viewData.powerTax ?? (pNet * (pRate / 100));
-            const pGross = viewData.powerGross ?? (pNet + pTax);
+            const wRate = Number(wSettings.wasserMwstProzent ?? wSettings.mwstProzent ?? 7);
+            const pRate = Number(pSettings.stromMwstProzent ?? pSettings.mwstProzent ?? 19);
+            const wNet = wData.waterNet ?? ((wData.waterCost || 0) + (wData.waterBase || 0) + (wData.waterLossCost || 0));
+            const wTax = wData.waterTax ?? (wNet * (wRate / 100));
+            const wGross = wData.waterGross ?? (wNet + wTax);
+            const pNet = pData.powerNet ?? ((pData.powerCost || 0) + (pData.powerBase || 0) + (pData.powerLossCost || 0));
+            const pTax = pData.powerTax ?? (pNet * (pRate / 100));
+            const pGross = pData.powerGross ?? (pNet + pTax);
 
-            const visibleNet = (viewData.hatWasser && waterReleased ? wNet : 0) + (viewData.hatStrom && powerReleased ? pNet : 0);
-            const visibleTax = (viewData.hatWasser && waterReleased ? wTax : 0) + (viewData.hatStrom && powerReleased ? pTax : 0);
-            const visibleGross = (viewData.hatWasser && waterReleased ? wGross : 0) + (viewData.hatStrom && powerReleased ? pGross : 0);
+            const visibleNet = (wData.hatWasser && waterReleased ? wNet : 0) + (pData.hatStrom && powerReleased ? pNet : 0);
+            const visibleTax = (wData.hatWasser && waterReleased ? wTax : 0) + (pData.hatStrom && powerReleased ? pTax : 0);
+            const visibleGross = (wData.hatWasser && waterReleased ? wGross : 0) + (pData.hatStrom && powerReleased ? pGross : 0);
 
-            document.getElementById('billWaterM3').textContent = fmtNum(viewData.waterDiff || 0, 2);
-            document.getElementById('billWaterPrice').textContent = fmtNum(viewSettings.wasserPreisProM3 || 0, 2);
-            document.getElementById('billWaterCost').textContent = fmtEur(viewData.waterCost || 0);
-            document.getElementById('billWaterBase').textContent = fmtEur(viewData.waterBase || 0);
+            document.getElementById('billWaterM3').textContent = fmtNum(wData.waterDiff || 0, 2);
+            document.getElementById('billWaterPrice').textContent = fmtNum(wSettings.wasserPreisProM3 || 0, 2);
+            document.getElementById('billWaterCost').textContent = fmtEur(wData.waterCost || 0);
+            document.getElementById('billWaterBase').textContent = fmtEur(wData.waterBase || 0);
             const billWaterTotalEl = document.getElementById('billWaterTotal');
             if (billWaterTotalEl) billWaterTotalEl.textContent = fmtEur(wGross);
             const billPowerTotalEl = document.getElementById('billPowerTotal');
@@ -2046,10 +2046,10 @@ const pTotalSum = filteredGardens.reduce((s, g) => {
                 document.getElementById('userPowerCard').classList.toggle('hidden', !g.hatStrom);
                 document.getElementById('billPowerRow').classList.toggle('hidden', !powerReleased);
                 document.getElementById('userPowerOld').textContent = g.zaehlerAltStrom ?? 0;
-                document.getElementById('billPowerKwh').textContent = fmtNum(viewData.powerDiff || 0, 1);
-                document.getElementById('billPowerPrice').textContent = fmtNum(viewSettings.stromPreisProKwh || 0, 2);
-                document.getElementById('billPowerCost').textContent = fmtEur(viewData.powerCost || 0);
-                document.getElementById('billPowerBase').textContent = fmtEur(viewData.powerBase || 0);
+                document.getElementById('billPowerKwh').textContent = fmtNum(pData.powerDiff || 0, 1);
+                document.getElementById('billPowerPrice').textContent = fmtNum(pSettings.stromPreisProKwh || 0, 2);
+                document.getElementById('billPowerCost').textContent = fmtEur(pData.powerCost || 0);
+                document.getElementById('billPowerBase').textContent = fmtEur(pData.powerBase || 0);
             } else {
                 document.getElementById('userPowerCard').classList.toggle('hidden', !g.hatStrom);
                 document.getElementById('billPowerRow').classList.add('hidden');
