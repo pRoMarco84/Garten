@@ -2068,8 +2068,8 @@ const pTotalSum = filteredGardens.reduce((s, g) => {
             if (pdfAllBox) pdfAllBox.classList.toggle('hidden', !((viewData.hatWasser ? waterReleased : true) && (viewData.hatStrom ? powerReleased : true)));
 
             // Zahlungs-Status & Bezahlfeld passend zum gewählten Jahr steuern
-            const wPaySt = (viewData.hatWasser && waterReleased) ? (viewData.zahlungStatusWasser || viewData.zahlungStatus || 'offen') : 'nicht_relevant';
-            const pPaySt = (viewData.hatStrom && powerReleased) ? (viewData.zahlungStatusStrom || viewData.zahlungStatus || 'offen') : 'nicht_relevant';
+            const wPaySt = (wData.hatWasser && waterReleased) ? (wData.zahlungStatusWasser || wData.zahlungStatus || 'offen') : 'nicht_relevant';
+            const pPaySt = (pData.hatStrom && powerReleased) ? (pData.zahlungStatusStrom || pData.zahlungStatus || 'offen') : 'nicht_relevant';
 
             const wOpen = wPaySt === 'offen';
             const pOpen = pPaySt === 'offen';
