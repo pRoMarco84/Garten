@@ -476,6 +476,14 @@
                             <p id="paymentConfirmedDetails" class="text-xs text-emerald-700 mt-0.5"></p>
                         </div>
                     </div>
+
+                    <div id="paymentReportedInfo" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-4 text-amber-800 text-sm flex items-start gap-3">
+                        <i data-lucide="clock" class="w-5 h-5 text-amber-600 shrink-0 mt-0.5"></i>
+                        <div>
+                            <p class="font-semibold">Zahlung wurde gemeldet!</p>
+                            <p id="paymentReportedDetails" class="text-xs text-amber-700 mt-0.5"></p>
+                        </div>
+                    </div>
                     </div>
                 </div>
 
@@ -545,9 +553,10 @@
             <div id="adminTabOverview" class="space-y-4">
                 <!-- Banner: Aktives Medium & Abrechnungsjahr -->
                 <div id="overviewBanner" class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 rounded-2xl border bg-blue-50 border-blue-200 text-blue-900">
-                    <div class="flex items-center gap-2 font-bold text-sm sm:text-base">
+                    <div class="flex flex-wrap items-center gap-2 font-bold text-sm sm:text-base">
                         <span id="overviewBannerTitle">💧 Übersicht Wasser</span>
                         <span id="overviewBannerYear" class="px-2.5 py-0.5 rounded-lg bg-white border border-blue-200 text-xs font-bold">Jahr 2024</span>
+                        <select id="adminOverviewYearSelect" onchange="onAdminOverviewYearChange(this.value)" class="px-2.5 py-1 rounded-lg bg-white border border-sage-300 text-xs font-semibold text-sage-900 outline-none cursor-pointer"></select>
                     </div>
                     <span id="overviewBannerCount" class="text-xs font-medium opacity-80">0 Gärten</span>
                 </div>
@@ -1191,6 +1200,7 @@
         let selectedGardenId = '';
         let currentOverviewMode = 'wasser'; // 'wasser' oder 'strom'
         let currentOverviewFilter = 'all'; // 'all' | 'meter_open' | 'pay_open'
+        let selectedAdminArchiveYear = 'current';
         window.setAdminOverviewFilter = function(f) {
             currentOverviewFilter = f;
             document.querySelectorAll('.ov-filter-btn').forEach(b => {
@@ -1495,13 +1505,47 @@
             return { waterDiff, waterCost, waterBase, waterLossM3, waterLossCost, waterNet, waterTax, waterGross, powerDiff, powerCost, powerBase, powerLossKwh, powerLossCost, powerNet, powerTax, powerGross, total };
         }
 
+        window.onAdminOverviewYearChange = function(val) {
+            selectedAdminArchiveYear = val;
+            renderAdminOverview();
+        };
+
+        function renderAdminOverviewYearSelect() {
+            const sel = document.getElementById('adminOverviewYearSelect');
+            if (!sel) return;
+            const isW = currentOverviewMode === 'wasser';
+            const curYear = isW ? (settings.wasserPeriode || settings.periode || '2024') : (settings.stromPeriode || settings.periode || '2025');
+            const matchingArchives = archives.filter(a => !a.typ || a.typ === currentOverviewMode);
+
+            if (selectedAdminArchiveYear !== 'current' && !matchingArchives.some(a => a.id === selectedAdminArchiveYear)) {
+                selectedAdminArchiveYear = 'current';
+            }
+
+            sel.innerHTML = [`<option value="current">Aktuell (${curYear})</option>`]
+                .concat(matchingArchives.map(a => `<option value="${a.id}">${a.periode}</option>`))
+                .join('');
+            sel.value = selectedAdminArchiveYear;
+        }
+
         function renderAdminOverview() {
             const tbody = document.getElementById('adminOverviewTableBody');
             if (!tbody) return;
             const isW = currentOverviewMode === 'wasser';
-            const activeYear = isW ? (settings.wasserPeriode || settings.periode || '2024') : (settings.stromPeriode || settings.periode || '2025');
+            renderAdminOverviewYearSelect();
+
+            const isArchive = selectedAdminArchiveYear !== 'current';
+            const arch = isArchive ? archives.find(a => a.id === selectedAdminArchiveYear) : null;
+            const activeYear = isArchive
+                ? (arch?.periode || '')
+                : (isW ? (settings.wasserPeriode || settings.periode || '2024') : (settings.stromPeriode || settings.periode || '2025'));
+
+            // Datenquelle: entweder Live-Gärten oder Archiv-Schnappschuss
+            const sourceList = isArchive && arch && arch.gardens
+                ? Object.entries(arch.gardens).map(([id, data]) => ({ ...data, id }))
+                : gardens;
+
             const searchQ = (document.getElementById('adminOverviewSearch')?.value || '').trim().toLowerCase();
-            const filteredGardens = gardens.filter(g => {
+            const filteredGardens = sourceList.filter(g => {
                 if (isW ? !g.hatWasser : !g.hatStrom) return false;
                 if (searchQ && !`${g.gartenNr} ${g.name || ''}`.toLowerCase().includes(searchQ)) return false;
                 if (currentOverviewFilter === 'meter_open') {
@@ -1725,7 +1769,10 @@
                         <td class="px-4 py-3 text-right text-xs"><div class="space-y-1.5">${amountLines.join('') || fmtEur(0)}</div></td>
                         <td class="px-4 py-3"><div class="space-y-1.5">${badgeLines.join('') || '-'}</div></td>
                         <td class="px-4 py-3 text-right whitespace-nowrap">
-                            <button onclick="openEditGardenModal('${g.id}')" class="px-2.5 py-1.5 rounded-lg bg-sage-100 hover:bg-sage-200 text-sage-800 text-xs font-semibold">Bearbeiten</button>
+                            ${isArchive
+                                ? `<button onclick="toggleArchivePaymentStatus('${arch.id}', '${g.id}', '${isW ? 'wasser' : 'strom'}', '${(isW ? wStatus : pStatus) === 'bestaetigt' ? 'offen' : 'bestaetigt'}')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold ${(isW ? wStatus : pStatus) === 'bestaetigt' ? 'bg-red-50 hover:bg-red-100 text-red-700 border border-red-200' : 'bg-emerald-600 hover:bg-emerald-700 text-white'}">${(isW ? wStatus : pStatus) === 'bestaetigt' ? 'Auf offen' : 'Bestätigen'}</button>`
+                                : `<button onclick="openEditGardenModal('${g.id}')" class="px-2.5 py-1.5 rounded-lg bg-sage-100 hover:bg-sage-200 text-sage-800 text-xs font-semibold">Bearbeiten</button>`
+                            }
                         </td>
                     </tr>
                 `;
@@ -1955,6 +2002,70 @@
             document.getElementById('userPayDetailsBox').classList.toggle('hidden', !ibanTxt && !ppTxt);
             const pdfAllBox = document.getElementById('userPdfReleasedBox');
             if (pdfAllBox) pdfAllBox.classList.toggle('hidden', !((viewData.hatWasser ? waterReleased : true) && (viewData.hatStrom ? powerReleased : true)));
+
+            // Zahlungs-Status & Bezahlfeld passend zum gewählten Jahr steuern
+            const wPaySt = (viewData.hatWasser && waterReleased) ? (viewData.zahlungStatusWasser || viewData.zahlungStatus || 'offen') : 'nicht_relevant';
+            const pPaySt = (viewData.hatStrom && powerReleased) ? (viewData.zahlungStatusStrom || viewData.zahlungStatus || 'offen') : 'nicht_relevant';
+
+            const wOpen = wPaySt === 'offen';
+            const pOpen = pPaySt === 'offen';
+            const anyOpen = wOpen || pOpen;
+
+            const wReported = wPaySt === 'gemeldet';
+            const pReported = pPaySt === 'gemeldet';
+            const anyReported = wReported || pReported;
+
+            const wConfirmed = wPaySt === 'bestaetigt';
+            const pConfirmed = pPaySt === 'bestaetigt';
+            const allConfirmed = anyReleased && !anyOpen && !anyReported && (wConfirmed || pConfirmed);
+
+            // Badge oben rechts
+            const payBadge = document.getElementById('userPaymentBadge');
+            if (payBadge && anyReleased) {
+                if (allConfirmed) {
+                    payBadge.className = 'text-xs font-semibold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800';
+                    payBadge.textContent = '🟢 Bestätigt';
+                } else if (anyReported && !anyOpen) {
+                    payBadge.className = 'text-xs font-semibold px-3 py-1 rounded-full bg-amber-100 text-amber-800';
+                    payBadge.textContent = '🟡 Gemeldet';
+                } else {
+                    payBadge.className = 'text-xs font-semibold px-3 py-1 rounded-full bg-red-100 text-red-800';
+                    payBadge.textContent = '🔴 Offen';
+                }
+            }
+
+            // 1. Bezahl-Formular nur zeigen, wenn für das gewählte Jahr etwas freigegeben UND noch offen ist
+            const reportBox = document.getElementById('paymentReportBox');
+            if (reportBox) {
+                reportBox.classList.toggle('hidden', !anyReleased || !anyOpen);
+                document.getElementById('btnReportPayWater')?.classList.toggle('hidden', !wOpen);
+                document.getElementById('btnReportPayPower')?.classList.toggle('hidden', !pOpen);
+            }
+
+            // 2. Hinweis "Bereits bezahlt / gemeldet"
+            const reportedInfo = document.getElementById('paymentReportedInfo');
+            const reportedDetails = document.getElementById('paymentReportedDetails');
+            if (reportedInfo) {
+                reportedInfo.classList.toggle('hidden', !anyReleased || !anyReported);
+                if (reportedDetails && anyReported) {
+                    const teile = [];
+                    if (wReported) teile.push('Wasser');
+                    if (pReported) teile.push('Strom');
+                    const extra = [viewData.zahlungMethode, viewData.zahlungDatum].filter(Boolean).join(' am ');
+                    reportedDetails.textContent = `${teile.join(' & ')} als bezahlt gemeldet${extra ? ' (' + extra + ')' : ''} – wartet auf Bestätigung durch den Verwalter.`;
+                }
+            }
+
+            // 3. Hinweis "Zahlung bestätigt"
+            const confirmedInfo = document.getElementById('paymentConfirmedInfo');
+            const confirmedDetails = document.getElementById('paymentConfirmedDetails');
+            if (confirmedInfo) {
+                confirmedInfo.classList.toggle('hidden', !allConfirmed);
+                if (confirmedDetails && allConfirmed) {
+                    const extra = [viewData.zahlungMethode, viewData.zahlungDatum].filter(Boolean).join(' am ');
+                    confirmedDetails.textContent = `Deine Zahlung für ${isArchive ? (arch?.periode || '') : (settings.periode || '')} wurde bestätigt${extra ? ' (' + extra + ')' : ''}.`;
+                }
+            }
             const utList = document.getElementById('userTasksList');
             if (utList) {
                 utList.innerHTML = tasks.length === 0
@@ -2146,26 +2257,42 @@
             const method = methodEl ? methodEl.value : 'Überweisung';
             const note = document.getElementById('inputPayNote').value.trim();
             const today = new Date().toLocaleDateString('de-DE');
-
-            const wStatus = (type === 'wasser' || type === 'gesamt') ? 'gemeldet' : (g.zahlungStatusWasser || g.zahlungStatus || 'offen');
-            const pStatus = (type === 'strom' || type === 'gesamt') ? 'gemeldet' : (g.zahlungStatusStrom || g.zahlungStatus || 'offen');
-            const totalStatus = (wStatus === 'bestaetigt' && (!g.hatStrom || pStatus === 'bestaetigt'))
-                ? 'bestaetigt'
-                : (wStatus === 'gemeldet' || (g.hatStrom && pStatus === 'gemeldet'))
-                    ? 'gemeldet'
-                    : 'offen';
-
-            const updateData = {
-                zahlungStatus: totalStatus,
-                zahlungMethode: method,
-                zahlungNotiz: note,
-                zahlungDatum: today
-            };
-            if (type === 'wasser' || type === 'gesamt') updateData.zahlungStatusWasser = 'gemeldet';
-            if (type === 'strom' || type === 'gesamt') updateData.zahlungStatusStrom = 'gemeldet';
+            const isArchive = selectedUserArchiveYear !== 'current';
 
             try {
-                await updateDoc(doc(gardensCol(), g.id), updateData);
+                if (isArchive) {
+                    const arch = archives.find(a => a.id === selectedUserArchiveYear);
+                    if (!arch) return showToast("Archiv-Jahr nicht gefunden.", true);
+
+                    const updateArch = {};
+                    if (type === 'wasser' || type === 'gesamt') updateArch[`gardens.${g.id}.zahlungStatusWasser`] = 'gemeldet';
+                    if (type === 'strom' || type === 'gesamt') updateArch[`gardens.${g.id}.zahlungStatusStrom`] = 'gemeldet';
+                    updateArch[`gardens.${g.id}.zahlungMethode`] = method;
+                    updateArch[`gardens.${g.id}.zahlungNotiz`] = note;
+                    updateArch[`gardens.${g.id}.zahlungDatum`] = today;
+
+                    await updateDoc(doc(archivesCol(), arch.id), updateArch);
+                } else {
+                    const wStatus = (type === 'wasser' || type === 'gesamt') ? 'gemeldet' : (g.zahlungStatusWasser || g.zahlungStatus || 'offen');
+                    const pStatus = (type === 'strom' || type === 'gesamt') ? 'gemeldet' : (g.zahlungStatusStrom || g.zahlungStatus || 'offen');
+                    const totalStatus = (wStatus === 'bestaetigt' && (!g.hatStrom || pStatus === 'bestaetigt'))
+                        ? 'bestaetigt'
+                        : (wStatus === 'gemeldet' || (g.hatStrom && pStatus === 'gemeldet'))
+                            ? 'gemeldet'
+                            : 'offen';
+
+                    const updateData = {
+                        zahlungStatus: totalStatus,
+                        zahlungMethode: method,
+                        zahlungNotiz: note,
+                        zahlungDatum: today
+                    };
+                    if (type === 'wasser' || type === 'gesamt') updateData.zahlungStatusWasser = 'gemeldet';
+                    if (type === 'strom' || type === 'gesamt') updateData.zahlungStatusStrom = 'gemeldet';
+
+                    await updateDoc(doc(gardensCol(), g.id), updateData);
+                }
+
                 showToast(type === 'wasser' ? "Wasser-Zahlung gemeldet!" : type === 'strom' ? "Strom-Zahlung gemeldet!" : "Zahlung gemeldet!");
             } catch (e) {
                 console.error(e);
@@ -2534,8 +2661,14 @@
             const isBillingPower = tab === 'billingPower';
             const isAnyBilling = isBillingWater || isBillingPower;
 
-            if (isOverviewWater) currentOverviewMode = 'wasser';
-            if (isOverviewPower) currentOverviewMode = 'strom';
+            if (isOverviewWater && currentOverviewMode !== 'wasser') {
+                currentOverviewMode = 'wasser';
+                selectedAdminArchiveYear = 'current';
+            }
+            if (isOverviewPower && currentOverviewMode !== 'strom') {
+                currentOverviewMode = 'strom';
+                selectedAdminArchiveYear = 'current';
+            }
 
             document.getElementById('adminTabOverview').classList.toggle('hidden', !isAnyOverview);
             document.getElementById('adminTabBilling').classList.toggle('hidden', !isAnyBilling);
@@ -2619,6 +2752,21 @@
         window.onUserYearChange = function(val) {
             selectedUserArchiveYear = val;
             renderUserView();
+        };
+
+        window.toggleArchivePaymentStatus = async function(archId, gardenId, type, newStatus) {
+            try {
+                const field = type === 'wasser' ? 'zahlungStatusWasser' : 'zahlungStatusStrom';
+                const updateArch = {
+                    [`gardens.${gardenId}.${field}`]: newStatus,
+                    [`gardens.${gardenId}.zahlungDatum`]: newStatus === 'bestaetigt' ? new Date().toLocaleDateString('de-DE') : ''
+                };
+                await updateDoc(doc(archivesCol(), archId), updateArch);
+                showToast(newStatus === 'bestaetigt' ? "Zahlung im Archiv bestätigt!" : "Status auf offen gesetzt.");
+            } catch (e) {
+                console.error(e);
+                showToast("Fehler beim Aktualisieren.", true);
+            }
         };
 
         window.archiveYear = async function(type) {
